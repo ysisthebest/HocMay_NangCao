@@ -1,0 +1,485 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Demo MLP Dự Đoán Bệnh Tim - Học Máy Nâng Cao (EPU)</title>
+  <link rel="stylesheet" href="/static/style.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div>
+        <span class="brand-badge">ĐẠI HỌC ĐIỆN LỰC • KHOA CNTT • HỌC MÁY NÂNG CAO</span>
+        <h1>MÔ HÌNH MẠNG NƠ-RON ĐA TẦNG (MLP) DỰ ĐOÁN BỆNH TIM</h1>
+        <p class="topbar-sub">Cài đặt 100% từ đầu bằng NumPy thuần • Kiến trúc 13 → 16 → 8 → 1 (ReLU + Sigmoid + BCE + Backpropagation)</p>
+      </div>
+      <div class="kpi-strip">
+        <div class="kpi-pill">
+          <span class="lbl">Bộ dữ liệu</span>
+          <span class="val">{{ summary.dataset.n_samples }} ca UCI</span>
+        </div>
+        <div class="kpi-pill">
+          <span class="lbl">Tổng tham số</span>
+          <span class="val">{{ summary.architecture.total_params }} (3 lớp)</span>
+        </div>
+        <div class="kpi-pill">
+          <span class="lbl">Test Accuracy</span>
+          <span class="val">{{ "%.1f"|format(summary.metrics_split.test_at_05.accuracy * 100) }}%</span>
+        </div>
+        <div class="kpi-pill">
+          <span class="lbl">Recall (θ={{ "%.2f"|format(optimal_threshold) }})</span>
+          <span class="val">{{ "%.1f"|format(summary.metrics_split.test_at_optimal_threshold.recall * 100) }}%</span>
+        </div>
+        <div class="kpi-pill">
+          <span class="lbl">Grad Check</span>
+          <span class="val">{{ "%.2e"|format(summary.gradient_check.max_relative_error) }}</span>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <main class="container">
+    <nav class="tabs">
+      <button class="tab-btn active" data-tab="tab-predict">1. Chẩn đoán & Trực quan Mạng MLP</button>
+      <button class="tab-btn" data-tab="tab-math">2. Minh họa Forward & Backprop Từng bước</button>
+      <button class="tab-btn" data-tab="tab-lab">3. Ngưỡng Y tế & Huấn luyện Trực tiếp</button>
+      <button class="tab-btn" data-tab="tab-report">4. So sánh Baseline, Biểu đồ & Phân tích Lỗi</button>
+    </nav>
+
+    <!-- ================= TAB 1: CHẨN ĐOÁN & TRỰC QUAN MẠNG MLP ================= -->
+    <section id="tab-predict" class="tab-pane active">
+      <div class="grid-2">
+        <div class="card">
+          <div class="card-title">
+            <span>Hồ sơ Lâm sàng Bệnh nhân (13 đặc trưng)</span>
+          </div>
+
+          <p style="font-size:12.5px; color:#475569; margin-bottom:8px;">Chọn nhanh bệnh nhân thực tế từ tập UCI Cleveland:</p>
+          <div class="preset-list">
+            {% for sp in summary.sample_patients %}
+            <button type="button" class="preset-btn" onclick='loadPresetPatient({{ sp.features | tojson }}, {{ sp.y_true }})'>
+              {{ sp.title }}
+            </button>
+            {% endfor %}
+          </div>
+
+          <form id="patient-form" onsubmit="event.preventDefault(); runPrediction();">
+            <div class="form-grid">
+              <div class="form-group">
+                <label title="Tuổi (năm)">1. age - Tuổi (năm)</label>
+                <input type="number" id="f_age" step="1" min="18" max="100" value="67" />
+              </div>
+              <div class="form-group">
+                <label>2. sex - Giới tính</label>
+                <select id="f_sex">
+                  <option value="1" selected>1 - Nam</option>
+                  <option value="0">0 - Nữ</option>
+                </select>
+              </div>
+
+              <div class="form-group full">
+                <label>3. cp - Loại đau thắt ngực (Chest Pain)</label>
+                <select id="f_cp">
+                  <option value="1">1 - Đau thắt ngực điển hình (Typical angina)</option>
+                  <option value="2">2 - Đau thắt ngực không điển hình (Atypical)</option>
+                  <option value="3">3 - Đau ngực không do tim (Non-anginal)</option>
+                  <option value="4" selected>4 - Không triệu chứng đau (Asymptomatic - nguy hiểm)</option>
+                </select>
+              </div>
+
+              <div class="form-group">
+                <label>4. trestbps - Huyết áp nghỉ (mmHg)</label>
+                <input type="number" id="f_trestbps" step="1" min="80" max="240" value="160" />
+              </div>
+              <div class="form-group">
+                <label>5. chol - Cholesterol (mg/dl)</label>
+                <input type="number" id="f_chol" step="1" min="100" max="600" value="286" />
+              </div>
+
+              <div class="form-group">
+                <label>6. fbs - Đường huyết đói &gt;120</label>
+                <select id="f_fbs">
+                  <option value="0" selected>0 - Không (&le; 120 mg/dl)</option>
+                  <option value="1">1 - Có (&gt; 120 mg/dl)</option>
+                </select>
+              </div>
+              <div class="form-group">
+                <label>7. restecg - Điện tâm đồ nghỉ</label>
+                <select id="f_restecg">
+                  <option value="0">0 - Bình thường</option>
+                  <option value="1">1 - Bất thường sóng ST-T</option>
+                  <option value="2" selected>2 - Phì đại thất trái</option>
+                </select>
+              </div>
+
+              <div class="form-group">
+                <label>8. thalach - Nhịp tim tối đa (bpm)</label>
+                <input type="number" id="f_thalach" step="1" min="60" max="220" value="108" />
+              </div>
+              <div class="form-group">
+                <label>9. exang - Đau ngực khi gắng sức</label>
+                <select id="f_exang">
+                  <option value="0">0 - Không</option>
+                  <option value="1" selected>1 - Có xuất hiện đau</option>
+                </select>
+              </div>
+
+              <div class="form-group">
+                <label>10. oldpeak - Độ chênh ST (mm)</label>
+                <input type="number" id="f_oldpeak" step="0.1" min="0" max="8" value="1.5" />
+              </div>
+              <div class="form-group">
+                <label>11. slope - Độ dốc đỉnh ST</label>
+                <select id="f_slope">
+                  <option value="1">1 - Dốc lên (Upsloping)</option>
+                  <option value="2" selected>2 - Đi ngang (Flat)</option>
+                  <option value="3">3 - Dốc xuống (Downsloping)</option>
+                </select>
+              </div>
+
+              <div class="form-group">
+                <label>12. ca - Số mạch vành chính hẹp</label>
+                <select id="f_ca">
+                  <option value="0">0 mạch</option>
+                  <option value="1">1 mạch</option>
+                  <option value="2">2 mạch</option>
+                  <option value="3" selected>3 mạch</option>
+                </select>
+              </div>
+              <div class="form-group">
+                <label>13. thal - Xạ hình tưới máu cơ tim</label>
+                <select id="f_thal">
+                  <option value="3" selected>3 - Bình thường</option>
+                  <option value="6">6 - Khiếm khuyết cố định</option>
+                  <option value="7">7 - Khiếm khuyết có hồi phục</option>
+                </select>
+              </div>
+
+              <div class="form-group full" style="margin-top:4px;">
+                <label>Ngưỡng phân loại quyết định θ: <strong id="lbl_pred_thr">{{ "%.2f"|format(optimal_threshold) }}</strong> (Sàng lọc y tế khuyến nghị: {{ "%.2f"|format(optimal_threshold) }} | Mặc định: 0.50)</label>
+                <input type="range" id="f_threshold" min="0.15" max="0.85" step="0.05" value="{{ optimal_threshold }}" oninput="document.getElementById('lbl_pred_thr').textContent = parseFloat(this.value).toFixed(2); runPrediction();" />
+              </div>
+            </div>
+
+            <button type="submit" class="primary-btn">Chạy Lan truyền thuận (Forward) &amp; Dự đoán</button>
+          </form>
+        </div>
+
+        <div>
+          <div class="card">
+            <div class="card-title">
+              <span>Kết quả Dự đoán của Mạng MLP</span>
+              <span id="pred_label_badge" style="font-size:13px; padding:3px 10px; border-radius:99px; background:#fee2e2; color:#991b1b;">Đang tính...</span>
+            </div>
+
+            <div id="result_banner" class="result-banner high">
+              <div class="result-top">
+                <div>
+                  <div style="font-size:13px; font-weight:600; opacity:0.85;">Xác suất đầu ra Sigmoid p = σ(z⁽³⁾)</div>
+                  <div class="prob-big" id="res_prob_text">--%</div>
+                </div>
+                <div style="text-align:right;">
+                  <div style="font-size:13px; font-weight:700;" id="res_risk_title">--</div>
+                  <div style="font-size:12.5px;" id="res_decision_formula">ŷ = (p &ge; θ)</div>
+                </div>
+              </div>
+              <div class="gauge-track">
+                <div id="res_gauge_fill" class="gauge-fill" style="width:0%; background:#dc2626;"></div>
+              </div>
+              <p id="res_advice" style="font-size:13.2px; margin-top:4px;"></p>
+            </div>
+
+            <div class="card-title" style="margin-top:10px;">
+              <span>Trực quan Tín hiệu Kích hoạt qua các Tầng [13 → 16 → 8 → 1]</span>
+              <span style="font-size:12px; font-weight:500; color:#475569;">Nút xanh lá: ReLU đang kích hoạt (a &gt; 0) • Nút xám: ReLU bị khóa (z &le; 0 ⇒ a = 0)</span>
+            </div>
+            <div class="nn-svg-wrap">
+              <svg id="nn_svg" width="760" height="360" viewBox="0 0 760 360"></svg>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-title">
+              <span>Giải thích Mô hình: Top 6 Chỉ số Lâm sàng Tác động Mạnh nhất lên Ca bệnh này</span>
+              <span style="font-size:12px; color:#475569;">Tính bằng xⱼ_norm × (∂ŷ / ∂xⱼ_norm)</span>
+            </div>
+            <div id="contrib_container"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ================= TAB 2: MINH HỌA FORWARD & BACKPROP TỪNG BƯỚC ================= -->
+    <section id="tab-math" class="tab-pane">
+      <div class="card">
+        <div class="card-title">
+          <span>Mô phỏng 1 Bước Huấn luyện (Forward → BCE Loss → Backpropagation → Cập nhật) trên Mẫu hiện tại</span>
+        </div>
+        <p style="font-size:13.5px; color:#334155; margin-bottom:12px;">
+          Phần này minh họa tường minh các phép tính ma trận bên trong hàm <code>forward()</code> và <code>backward()</code> đúng theo trình tự bài giảng (Slide 75 – 88). Thay đổi nhãn thật giả định <code>y</code> hoặc tốc độ học <code>η</code> để quan sát dấu của <code>δ⁽³⁾ = ŷ − y</code> và kiểm chứng <code>ΔL &lt; 0</code>!
+        </p>
+
+        <div style="display:flex; gap:16px; flex-wrap:wrap; align-items:end; margin-bottom:16px; background:#f8fafc; padding:12px 14px; border-radius:10px; border:1px solid #cbd5e1;">
+          <div>
+            <label style="font-size:12.5px; font-weight:600; display:block;">Nhãn thật y của ca bệnh đang xét:</label>
+            <select id="math_y_true" onchange="runPrediction()" style="padding:6px 10px; border-radius:6px; border:1px solid #cbd5e1;">
+              <option value="1" selected>y = 1 (Thực tế Có bệnh tim)</option>
+              <option value="0">y = 0 (Thực tế Không bệnh)</option>
+            </select>
+          </div>
+          <div>
+            <label style="font-size:12.5px; font-weight:600; display:block;">Tốc độ học thử nghiệm η (Learning rate):</label>
+            <select id="math_demo_lr" onchange="runPrediction()" style="padding:6px 10px; border-radius:6px; border:1px solid #cbd5e1;">
+              <option value="0.01">η = 0.01</option>
+              <option value="0.05" selected>η = 0.05</option>
+              <option value="0.10">η = 0.10</option>
+            </select>
+          </div>
+          <div style="font-size:12.5px; color:#475569;">
+            <em>(Lưu ý: Mô phỏng chạy trên bản sao trọng số để không làm hỏng mô hình gốc đã huấn luyện)</em>
+          </div>
+        </div>
+
+        <div id="math_steps_container"></div>
+      </div>
+    </section>
+
+    <!-- ================= TAB 3: NGƯỠNG Y TẾ & PHÒNG LAB HUẤN LUYỆN ================= -->
+    <section id="tab-lab" class="tab-pane">
+      <div class="grid-equal">
+        <div class="card">
+          <div class="card-title">
+            <span>Khảo sát Ngưỡng Phân loại θ &amp; Chi phí Sai lầm Y tế (Slide 58 - 64)</span>
+          </div>
+          <p style="font-size:13.2px; color:#475569; margin-bottom:12px;">
+            Trong sàng lọc bệnh tim, <strong>False Negative (FN - bỏ sót người có bệnh)</strong> nguy hiểm hơn nhiều so với <strong>False Positive (FP - cảnh báo sớm để khám kỹ hơn)</strong>. Kéo thanh trượt ngưỡng θ để thấy sự đánh đổi trực tiếp trên tập Kiểm thử (Test):
+          </p>
+
+          <div class="form-grid" style="margin-bottom:10px;">
+            <div class="form-group full">
+              <label>Ngưỡng quyết định θ: <strong id="lab_thr_val" style="color:#2563eb; font-size:15px;">{{ "%.2f"|format(optimal_threshold) }}</strong></label>
+              <input type="range" id="lab_thr_slider" min="0.15" max="0.85" step="0.05" value="{{ optimal_threshold }}" oninput="updateThresholdLab()" />
+            </div>
+            <div class="form-group">
+              <label>Chi phí bỏ sót 1 ca bệnh (Cost FN)</label>
+              <input type="number" id="lab_cost_fn" value="10" min="1" max="50" onchange="updateThresholdLab()" />
+            </div>
+            <div class="form-group">
+              <label>Chi phí báo nhầm 1 ca khỏe (Cost FP)</label>
+              <input type="number" id="lab_cost_fp" value="1" min="1" max="20" onchange="updateThresholdLab()" />
+            </div>
+          </div>
+
+          <div class="cm-grid">
+            <div class="cm-cell tn">
+              <span class="num" id="cm_tn">--</span>
+              <span><strong>TN</strong> (Đúng người khỏe)</span>
+            </div>
+            <div class="cm-cell fp">
+              <span class="num" id="cm_fp">--</span>
+              <span><strong>FP</strong> (Cảnh báo nhầm)</span>
+            </div>
+            <div class="cm-cell fn">
+              <span class="num" id="cm_fn">--</span>
+              <span><strong>FN</strong> (Bỏ sót bệnh nhân!)</span>
+            </div>
+            <div class="cm-cell tp">
+              <span class="num" id="cm_tp">--</span>
+              <span><strong>TP</strong> (Phát hiện đúng bệnh)</span>
+            </div>
+          </div>
+
+          <div class="metric-cards">
+            <div class="m-card"><div class="k">Accuracy</div><div class="v" id="m_acc">--</div></div>
+            <div class="m-card"><div class="k">Recall (Độ nhạy)</div><div class="v" id="m_rec" style="color:#dc2626;">--</div></div>
+            <div class="m-card"><div class="k">Precision</div><div class="v" id="m_prec">--</div></div>
+            <div class="m-card"><div class="k">F1-Score</div><div class="v" id="m_f1" style="color:#059669;">--</div></div>
+            <div class="m-card"><div class="k">Specificity</div><div class="v" id="m_spec">--</div></div>
+            <div class="m-card"><div class="k">Tổng Chi phí Y tế</div><div class="v" id="m_cost" style="color:#7c3aed;">--</div></div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-title">
+            <span>Phòng Lab Huấn luyện Trực tiếp bằng NumPy (Live Training)</span>
+          </div>
+          <p style="font-size:13.2px; color:#475569; margin-bottom:12px;">
+            Thử nghiệm trực tiếp các câu hỏi vấn đáp: đổi hàm kích hoạt (ReLU / Tanh / Sigmoid), thay đổi tốc độ học η (quá nhỏ / vừa / quá lớn gây dao động), bật/tắt Early Stopping hoặc đổi seed khởi tạo!
+          </p>
+
+          <div class="form-grid">
+            <div class="form-group">
+              <label>Cấu trúc các lớp ẩn (cách nhau dấu phẩy)</label>
+              <input type="text" id="tr_hidden" value="16,8" placeholder="VD: 16,8 hoặc 32,16" />
+            </div>
+            <div class="form-group">
+              <label>Hàm kích hoạt lớp ẩn</label>
+              <select id="tr_act">
+                <option value="relu" selected>ReLU (Khuyến nghị)</option>
+                <option value="tanh">Tanh</option>
+                <option value="sigmoid">Sigmoid</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label>Tốc độ học η (Learning rate)</label>
+              <input type="number" id="tr_lr" step="0.005" value="0.02" />
+            </div>
+            <div class="form-group">
+              <label>Số Epoch tối đa</label>
+              <input type="number" id="tr_epochs" step="10" value="220" />
+            </div>
+            <div class="form-group">
+              <label>Seed ngẫu nhiên</label>
+              <input type="number" id="tr_seed" step="1" value="21" />
+            </div>
+            <div class="form-group">
+              <label>Dừng sớm (Early Stopping)</label>
+              <select id="tr_es">
+                <option value="1" selected>Bật (Chống Overfitting)</option>
+                <option value="0">Tắt (Chạy hết Epoch)</option>
+              </select>
+            </div>
+          </div>
+
+          <button type="button" class="primary-btn" id="btn_retrain" onclick="runLiveTraining()">
+            Huấn luyện Mạng MLP mới bằng NumPy &amp; Vẽ Đường cong Loss
+          </button>
+
+          <div id="live_train_summary" style="margin-top:12px; font-size:13px; color:#1e293b;"></div>
+          <canvas id="liveLossCanvas" width="560" height="250" style="width:100%; margin-top:10px; background:#f8fafc; border:1px solid #cbd5e1; border-radius:8px;"></canvas>
+        </div>
+      </div>
+    </section>
+
+    <!-- ================= TAB 4: BÁO CÁO THỰC NGHIỆM, BASELINE & PHÂN TÍCH LỖI ================= -->
+    <section id="tab-report" class="tab-pane">
+      <div class="card">
+        <div class="card-title">
+          <span>Bảng So sánh Mô hình MLP Đề xuất với các Baseline Tự cài đặt trên Tập Test</span>
+        </div>
+        <div style="overflow-x:auto;">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>Mô hình (Cài đặt 100% NumPy thuần)</th>
+                <th>Ngưỡng θ</th>
+                <th>Accuracy</th>
+                <th>Precision</th>
+                <th>Recall (Độ nhạy)</th>
+                <th>F1-Score</th>
+                <th>ROC-AUC</th>
+                <th>FN (Bỏ sót)</th>
+                <th>FP (Báo nhầm)</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for r in summary.comparison_table %}
+              <tr class="{% if 'MLP 2 lớp ẩn' in r.model_name %}highlight-row{% endif %}">
+                <td style="text-align:left;">{{ r.model_name }}</td>
+                <td>{{ "%.2f"|format(r.threshold) }}</td>
+                <td>{{ "%.1f"|format(r.accuracy * 100) }}%</td>
+                <td>{{ "%.1f"|format(r.precision * 100) }}%</td>
+                <td>{{ "%.1f"|format(r.recall * 100) }}%</td>
+                <td>{{ "%.1f"|format(r.f1 * 100) }}%</td>
+                <td>{{ "%.3f"|format(r.roc_auc) }}</td>
+                <td style="color:#dc2626; font-weight:700;">{{ r.FN }}</td>
+                <td>{{ r.FP }}</td>
+              </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-title">
+          <span>Phân tích Lỗi trên Tập Kiểm thử (Error Analysis - Các ca dự đoán sai tại θ = 0.50)</span>
+        </div>
+        <p style="font-size:13.2px; color:#475569; margin-bottom:10px;">
+          Liệt kê toàn bộ các mẫu Test bị nhầm lẫn tại ngưỡng 0.50 để phân tích nguyên nhân lâm sàng và kiểm tra xem khi hạ ngưỡng sàng lọc y tế xuống θ = {{ "%.2f"|format(optimal_threshold) }} thì ca bỏ sót bệnh nào được cứu:
+        </p>
+        <div style="overflow-x:auto;">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>Dòng CSV</th>
+                <th>Nhãn thật y</th>
+                <th>Xác suất p</th>
+                <th>Loại lỗi (θ=0.50)</th>
+                <th>Tại θ={{ "%.2f"|format(optimal_threshold) }}</th>
+                <th>Đặc điểm lâm sàng chính (age, sex, cp, chol, thalach, oldpeak, ca, thal)</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for err in summary.error_analysis %}
+              <tr>
+                <td>#{{ err.dataset_row_index }}</td>
+                <td><strong>{{ err.y_true }}</strong></td>
+                <td>{{ "%.3f"|format(err.prob) }}</td>
+                <td style="color:{% if err.y_true == 1 %}#dc2626{% else %}#b45309{% endif %}; font-weight:600;">{{ err.error_type }}</td>
+                <td>
+                  {% if err.rescued_by_opt_threshold %}
+                  <span style="color:#059669; font-weight:700;">Đã phát hiện đúng!</span>
+                  {% else %}
+                  <span>Vẫn lệch</span>
+                  {% endif %}
+                </td>
+                <td style="text-align:left; font-size:12.3px;">
+                  Tuổi={{ err.features.age|int }}, Giới={{ "Nam" if err.features.sex==1 else "Nữ" }},
+                  cp={{ err.features.cp|int }}, chol={{ err.features.chol|int }},
+                  thalach={{ err.features.thalach|int }}, oldpeak={{ err.features.oldpeak }},
+                  ca={{ err.features.ca|int }}, thal={{ err.features.thal|int }}
+                </td>
+              </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-title">
+          <span>Hệ thống Sơ đồ &amp; Biểu đồ Thực nghiệm (Trích xuất tự động từ quá trình huấn luyện)</span>
+        </div>
+        <div class="chart-gallery">
+          <div class="chart-card">
+            <img src="/charts/fig1_mlp_architecture.png" alt="Kiến trúc MLP" />
+            <div class="chart-caption">Hình 1: Sơ đồ kiến trúc mạng MLP 13 → 16 → 8 → 1 (369 tham số)</div>
+          </div>
+          <div class="chart-card">
+            <img src="/charts/fig2_data_distribution.png" alt="Phân bố dữ liệu" />
+            <div class="chart-caption">Hình 2: Phân bố lớp nhãn và hệ số tương quan của 13 chỉ số lâm sàng</div>
+          </div>
+          <div class="chart-card">
+            <img src="/charts/fig3_learning_curves.png" alt="Learning Curves" />
+            <div class="chart-caption">Hình 3: Đường cong học tập (Loss &amp; Accuracy) và vai trò của Early Stopping</div>
+          </div>
+          <div class="chart-card">
+            <img src="/charts/fig4_lr_and_activation.png" alt="Learning Rate & Activation" />
+            <div class="chart-caption">Hình 4: Khảo sát Tốc độ học η và So sánh Hàm kích hoạt Lớp ẩn</div>
+          </div>
+          <div class="chart-card">
+            <img src="/charts/fig5_confusion_matrices.png" alt="Confusion Matrix" />
+            <div class="chart-caption">Hình 5: Đối chiếu Ma trận nhầm lẫn tại ngưỡng 0.50 và ngưỡng y tế {{ "%.2f"|format(optimal_threshold) }}</div>
+          </div>
+          <div class="chart-card">
+            <img src="/charts/fig6_roc_and_threshold.png" alt="ROC & Threshold" />
+            <div class="chart-caption">Hình 6: Đường cong ROC và Phân tích chi phí chọn ngưỡng cảnh báo</div>
+          </div>
+          <div class="chart-card">
+            <img src="/charts/fig7_baseline_comparison.png" alt="So sánh Baseline" />
+            <div class="chart-caption">Hình 7: So sánh hiệu năng MLP với các mô hình Baseline tự code</div>
+          </div>
+          <div class="chart-card">
+            <img src="/charts/fig8_feature_importance.png" alt="Feature Importance" />
+            <div class="chart-caption">Hình 8: Mức độ đóng góp của 13 chỉ số lâm sàng qua độ nhạy Gradient</div>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script src="/static/app.js"></script>
+</body>
+</html>
