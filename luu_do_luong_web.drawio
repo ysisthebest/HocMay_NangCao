@@ -1,0 +1,189 @@
+<?xml version='1.0' encoding='utf-8'?>
+<mxfile host="app.diagrams.net" modified="2026-12-10T23:10:00.000Z" agent="Antigravity" version="24.7.0" type="device">
+  <diagram id="web_flow" name="Luồng hoạt động Web Demo (File &amp; Dòng code)">
+    <mxGraphModel dx="1720" dy="1120" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1720" pageHeight="1120" math="0" shadow="0">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+        <mxCell id="proc_11" value="&lt;div style=&quot;font-family:Segoe UI,Arial,sans-serif;&quot;&gt;&lt;b style=&quot;font-size:12.8px;color:#000000;&quot;&gt;LƯU ĐỒ LUỒNG HOẠT ĐỘNG WEB DEMO — CHI TIẾT TỪNG FILE, HÀM &amp; SỐ DÒNG CODE&lt;/b&gt;&lt;br&gt;&lt;span style=&quot;font-size:11.3px;color:#000000;line-height:1.4;&quot;&gt;Gồm 4 tầng rõ ràng từ trái sang phải: Giao diện trình duyệt (HTML/CSS/JS) ↔ Server Flask (app.py) ↔ Lõi thuật toán (core/mlp_model.py) ↔ Dữ liệu (data/*.csv)&lt;/span&gt;&lt;/div&gt;" style="rounded=1;whiteSpace=wrap;html=1;arcSize=10;fillColor=#ffffff;strokeColor=#000000;strokeWidth=2;align=center;verticalAlign=middle;spacing=6;" vertex="1" parent="1">
+          <mxGeometry x="30" y="18" width="1660" height="58" as="geometry" />
+        </mxCell>
+        <mxCell id="band_12" value="&lt;b style=&quot;font-family:Segoe UI,Arial,sans-serif;font-size:13.5px;color:#000000;&quot;&gt;GIAI ĐOẠN 0: KHỞI ĐỘNG SERVER (khi chạy lệnh: python app.py)&lt;/b&gt;" style="rounded=1;whiteSpace=wrap;html=1;arcSize=4;fillColor=#ffffff;strokeColor=#000000;strokeWidth=1.4;align=center;verticalAlign=top;spacingTop=8;" vertex="1" parent="1">
+          <mxGeometry x="30" y="92" width="1660" height="150" as="geometry" />
+        </mxCell>
+        <mxCell id="oval_13" value="&lt;b style=&quot;font-family:Segoe UI,Arial,sans-serif;font-size:14px;color:#000000;&quot;&gt;python app.py&lt;/b&gt;" style="rounded=1;whiteSpace=wrap;html=1;arcSize=50;fillColor=#ffffff;strokeColor=#000000;strokeWidth=2;align=center;verticalAlign=middle;" vertex="1" parent="1">
+          <mxGeometry x="60" y="152" width="210" height="54" as="geometry" />
+        </mxCell>
+        <mxCell id="proc_14" value="&lt;div style=&quot;font-family:Segoe UI,Arial,sans-serif;&quot;&gt;&lt;b style=&quot;font-size:12.8px;color:#000000;&quot;&gt;app.py (L19): Huấn luyện sẵn mô hình mặc định&lt;/b&gt;&lt;br&gt;&lt;span style=&quot;font-size:11.3px;color:#000000;line-height:1.4;&quot;&gt;MODEL = huan_luyen_mo_hinh(lr=0.02, epochs=180...)&lt;br&gt;Gọi core/mlp_model.py (L181) → nạp 297 ca UCI, Grad Check, Early Stopping&lt;/span&gt;&lt;/div&gt;" style="rounded=1;whiteSpace=wrap;html=1;arcSize=10;fillColor=#ffffff;strokeColor=#000000;strokeWidth=2;align=center;verticalAlign=middle;spacing=6;" vertex="1" parent="1">
+          <mxGeometry x="330" y="134" width="410" height="88" as="geometry" />
+        </mxCell>
+        <mxCell id="proc_15" value="&lt;div style=&quot;font-family:Segoe UI,Arial,sans-serif;&quot;&gt;&lt;b style=&quot;font-size:12.8px;color:#000000;&quot;&gt;app.py (L20): Nạp sẵn 10 bệnh án mẫu&lt;/b&gt;&lt;br&gt;&lt;span style=&quot;font-size:11.3px;color:#000000;line-height:1.4;&quot;&gt;DEFAULT_PATIENTS = doc_danh_sach_benh_an()&lt;br&gt;Gọi core/mlp_model.py (L300) → đọc data/ho_so_kham_mau.csv&lt;/span&gt;&lt;/div&gt;" style="rounded=1;whiteSpace=wrap;html=1;arcSize=10;fillColor=#ffffff;strokeColor=#000000;strokeWidth=2;align=center;verticalAlign=middle;spacing=6;" vertex="1" parent="1">
+          <mxGeometry x="800" y="134" width="410" height="88" as="geometry" />
+        </mxCell>
+        <mxCell id="proc_16" value="&lt;div style=&quot;font-family:Segoe UI,Arial,sans-serif;&quot;&gt;&lt;b style=&quot;font-size:12.8px;color:#000000;&quot;&gt;Server sẵn sàng tại http://127.0.0.1:5000&lt;/b&gt;&lt;br&gt;&lt;span style=&quot;font-size:11.3px;color:#000000;line-height:1.4;&quot;&gt;app.py (L95–97): app.run(host='127.0.0.1', port=5000)&lt;br&gt;Chờ trình duyệt gửi yêu cầu HTTP (GET / POST)&lt;/span&gt;&lt;/div&gt;" style="rounded=1;whiteSpace=wrap;html=1;arcSize=10;fillColor=#ffffff;strokeColor=#000000;strokeWidth=2;align=center;verticalAlign=middle;spacing=6;" vertex="1" parent="1">
+          <mxGeometry x="1270" y="138" width="390" height="80" as="geometry" />
+        </mxCell>
+        <mxCell id="edge_17" value="" style="html=1;rounded=1;edgeStyle=orthogonalEdgeStyle;strokeColor=#000000;strokeWidth=2;endArrow=block;endFill=1;labelBackgroundColor=#ffffff;exitX=1;exitY=0.5;exitDx=0;exitDy=0;entryX=0;entryY=0.5;entryDx=0;entryDy=0;" edge="1" parent="1" source="oval_13" target="proc_14">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="edge_18" value="" style="html=1;rounded=1;edgeStyle=orthogonalEdgeStyle;strokeColor=#000000;strokeWidth=2;endArrow=block;endFill=1;labelBackgroundColor=#ffffff;exitX=1;exitY=0.5;exitDx=0;exitDy=0;entryX=0;entryY=0.5;entryDx=0;entryDy=0;" edge="1" parent="1" source="proc_14" target="proc_15">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="edge_19" value="" style="html=1;rounded=1;edgeStyle=orthogonalEdgeStyle;strokeColor=#000000;strokeWidth=2;endArrow=block;endFill=1;labelBackgroundColor=#ffffff;exitX=1;exitY=0.5;exitDx=0;exitDy=0;entryX=0;entryY=0.5;entryDx=0;entryDy=0;" edge="1" parent="1" source="proc_15" target="proc_16">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="band_20" value="&lt;b style=&quot;font-family:Segoe UI,Arial,sans-serif;font-size:13.5px;color:#000000;&quot;&gt;1. TRÌNH DUYỆT (templates/index.html + static/style.css + static/main.js)&lt;/b&gt;" style="rounded=1;whiteSpace=wrap;html=1;arcSize=4;fillColor=#ffffff;strokeColor=#000000;strokeWidth=1.4;align=center;verticalAlign=top;spacingTop=8;" vertex="1" parent="1">
+          <mxGeometry x="30" y="265" width="420" height="825" as="geometry" />
+        </mxCell>
+        <mxCell id="band_21" value="&lt;b style=&quot;font-family:Segoe UI,Arial,sans-serif;font-size:13.5px;color:#000000;&quot;&gt;2. SERVER FLASK (app.py)&lt;/b&gt;" style="rounded=1;whiteSpace=wrap;html=1;arcSize=4;fillColor=#ffffff;strokeColor=#000000;strokeWidth=1.4;align=center;verticalAlign=top;spacingTop=8;" vertex="1" parent="1">
+          <mxGeometry x="475" y="265" width="395" height="825" as="geometry" />
+        </mxCell>
+        <mxCell id="band_22" value="&lt;b style=&quot;font-family:Segoe UI,Arial,sans-serif;font-size:13.5px;color:#000000;&quot;&gt;3. LÕI THUẬT TOÁN NUMPY (core/mlp_model.py)&lt;/b&gt;" style="rounded=1;whiteSpace=wrap;html=1;arcSize=4;fillColor=#ffffff;strokeColor=#000000;strokeWidth=1.4;align=center;verticalAlign=top;spacingTop=8;" vertex="1" parent="1">
+          <mxGeometry x="895" y="265" width="455" height="825" as="geometry" />
+        </mxCell>
+        <mxCell id="band_23" value="&lt;b style=&quot;font-family:Segoe UI,Arial,sans-serif;font-size:13.5px;color:#000000;&quot;&gt;4. DỮ LIỆU (data/*.csv)&lt;/b&gt;" style="rounded=1;whiteSpace=wrap;html=1;arcSize=4;fillColor=#ffffff;strokeColor=#000000;strokeWidth=1.4;align=center;verticalAlign=top;spacingTop=8;" vertex="1" parent="1">
+          <mxGeometry x="1375" y="265" width="315" height="825" as="geometry" />
+        </mxCell>
+        <mxCell id="card_24" value="&lt;span style=&quot;font-family:Segoe UI,Arial,sans-serif;font-size:12.8px;color:#000000;&quot;&gt;Luồng A — Mở trang web (http://127.0.0.1:5000)&lt;/span&gt;" style="swimlane;fontStyle=1;startSize=32;horizontal=1;rounded=1;arcSize=8;fillColor=#ffffff;strokeColor=#000000;strokeWidth=2;fontColor=#000000;swimlaneFillColor=#ffffff;whiteSpace=wrap;html=1;collapsible=0;" vertex="1" parent="1">
+          <mxGeometry x="52" y="315" width="376" height="155" as="geometry" />
+        </mxCell>
+        <mxCell id="txt_25" value="&lt;div style=&quot;font-family:Segoe UI,Arial,sans-serif;font-size:11.5px;color:#000000;line-height:1.4;&quot;&gt;• Render khung 2 Tab từ &lt;b&gt;templates/index.html&lt;/b&gt;&lt;br&gt;• Trang trí bằng &lt;b&gt;static/style.css&lt;/b&gt;&lt;br&gt;• &lt;b&gt;static/main.js (L177)&lt;/b&gt;: DOMContentLoaded&lt;br&gt;  tự gọi &lt;b&gt;onSelectPatient()&lt;/b&gt; &amp; &lt;b&gt;uploadCsv(true)&lt;/b&gt;&lt;/div&gt;" style="text;html=1;strokeColor=none;fillColor=none;align=center;verticalAlign=middle;whiteSpace=wrap;spacingLeft=8;spacingRight=8;" vertex="1" parent="card_24">
+          <mxGeometry x="0" y="32" width="376" height="123" as="geometry" />
+        </mxCell>
+        <mxCell id="card_26" value="&lt;span style=&quot;font-family:Segoe UI,Arial,sans-serif;font-size:12.8px;color:#000000;&quot;&gt;app.py (L41–48): GET / &amp; /download_sample&lt;/span&gt;" style="swimlane;fontStyle=1;startSize=32;horizontal=1;rounded=1;arcSize=8;fillColor=#ffffff;strokeColor=#000000;strokeWidth=2;fontColor=#000000;swimlaneFillColor=#ffffff;whiteSpace=wrap;html=1;collapsible=0;" vertex="1" parent="1">
+          <mxGeometry x="497" y="315" width="350" height="155" as="geometry" />
+        </mxCell>
+        <mxCell id="txt_27" value="&lt;div style=&quot;font-family:Segoe UI,Arial,sans-serif;font-size:11.5px;color:#000000;line-height:1.4;&quot;&gt;• &lt;b&gt;index() (L42)&lt;/b&gt;: gọi _tom_tat_mo_hinh() (L23)&lt;br&gt;  truyền patients + summary sang index.html&lt;br&gt;• &lt;b&gt;download_sample() (L47)&lt;/b&gt;: tải file CSV mẫu&lt;br&gt;  cho người dùng test nút Upload&lt;/div&gt;" style="text;html=1;strokeColor=none;fillColor=none;align=center;verticalAlign=middle;whiteSpace=wrap;spacingLeft=8;spacingRight=8;" vertex="1" parent="card_26">
+          <mxGeometry x="0" y="32" width="350" height="123" as="geometry" />
+        </mxCell>
+        <mxCell id="card_28" value="&lt;span style=&quot;font-family:Segoe UI,Arial,sans-serif;font-size:12.8px;color:#000000;&quot;&gt;Luồng B — Chọn Mã BN / Sửa 13 số / Kéo ngưỡng θ&lt;/span&gt;" style="swimlane;fontStyle=1;startSize=32;horizontal=1;rounded=1;arcSize=8;fillColor=#ffffff;strokeColor=#000000;strokeWidth=2;fontColor=#000000;swimlaneFillColor=#ffffff;whiteSpace=wrap;html=1;collapsible=0;" vertex="1" parent="1">
+          <mxGeometry x="52" y="500" width="376" height="175" as="geometry" />
+        </mxCell>
+        <mxCell id="txt_29" value="&lt;div style=&quot;font-family:Segoe UI,Arial,sans-serif;font-size:11.5px;color:#000000;line-height:1.4;&quot;&gt;• &lt;b&gt;onSelectPatient() (L25)&lt;/b&gt; điền 13 số vào form&lt;br&gt;• &lt;b&gt;onThresholdChange() (L33)&lt;/b&gt; đổi ngưỡng θ&lt;br&gt;• &lt;b&gt;predictNow() (L39)&lt;/b&gt; gửi POST JSON lên server&lt;br&gt;• Nhận JSON → cập nhật thẻ Kết quả, danh sách&lt;br&gt;  cảnh báo &amp; 4 ô TP/FP/FN/TN (&lt;b&gt;updateMetrics L102&lt;/b&gt;)&lt;/div&gt;" style="text;html=1;strokeColor=none;fillColor=none;align=center;verticalAlign=middle;whiteSpace=wrap;spacingLeft=8;spacingRight=8;" vertex="1" parent="card_28">
+          <mxGeometry x="0" y="32" width="376" height="143" as="geometry" />
+        </mxCell>
+        <mxCell id="card_30" value="&lt;span style=&quot;font-family:Segoe UI,Arial,sans-serif;font-size:12.8px;color:#000000;&quot;&gt;app.py (L51–57): POST /api/predict&lt;/span&gt;" style="swimlane;fontStyle=1;startSize=32;horizontal=1;rounded=1;arcSize=8;fillColor=#ffffff;strokeColor=#000000;strokeWidth=2;fontColor=#000000;swimlaneFillColor=#ffffff;whiteSpace=wrap;html=1;collapsible=0;" vertex="1" parent="1">
+          <mxGeometry x="497" y="500" width="350" height="175" as="geometry" />
+        </mxCell>
+        <mxCell id="txt_31" value="&lt;div style=&quot;font-family:Segoe UI,Arial,sans-serif;font-size:11.5px;color:#000000;line-height:1.4;&quot;&gt;• &lt;b&gt;api_predict() (L52)&lt;/b&gt; nhận features (13 số)&lt;br&gt;  và ngưỡng threshold từ JSON&lt;br&gt;• Gọi hàm dự đoán &amp; tính lại Ma trận nhầm lẫn&lt;br&gt;  tập Test theo ngưỡng θ mới&lt;br&gt;• Trả kết quả JSON về trình duyệt&lt;/div&gt;" style="text;html=1;strokeColor=none;fillColor=none;align=center;verticalAlign=middle;whiteSpace=wrap;spacingLeft=8;spacingRight=8;" vertex="1" parent="card_30">
+          <mxGeometry x="0" y="32" width="350" height="143" as="geometry" />
+        </mxCell>
+        <mxCell id="card_32" value="&lt;span style=&quot;font-family:Segoe UI,Arial,sans-serif;font-size:12.8px;color:#000000;&quot;&gt;core/mlp_model.py — Dự đoán &amp; Cảnh báo&lt;/span&gt;" style="swimlane;fontStyle=1;startSize=32;horizontal=1;rounded=1;arcSize=8;fillColor=#ffffff;strokeColor=#000000;strokeWidth=2;fontColor=#000000;swimlaneFillColor=#ffffff;whiteSpace=wrap;html=1;collapsible=0;" vertex="1" parent="1">
+          <mxGeometry x="917" y="500" width="410" height="175" as="geometry" />
+        </mxCell>
+        <mxCell id="txt_33" value="&lt;div style=&quot;font-family:Segoe UI,Arial,sans-serif;font-size:11.5px;color:#000000;line-height:1.4;&quot;&gt;• &lt;b&gt;du_doan_1_nguoi() (L278)&lt;/b&gt;: chuẩn hóa Z-score&lt;br&gt;  → chạy &lt;b&gt;forward() (L45)&lt;/b&gt; → xác suất p, nhãn 0/1&lt;br&gt;• &lt;b&gt;phan_tich_canh_bao() (L256)&lt;/b&gt;: lọc 3–4 dấu hiệu&lt;br&gt;  bất thường (mạch hẹp, huyết áp, ST...)&lt;br&gt;• &lt;b&gt;tinh_chi_so_danh_gia() (L53)&lt;/b&gt;: tính TP,FP,FN,TN&lt;/div&gt;" style="text;html=1;strokeColor=none;fillColor=none;align=center;verticalAlign=middle;whiteSpace=wrap;spacingLeft=8;spacingRight=8;" vertex="1" parent="card_32">
+          <mxGeometry x="0" y="32" width="410" height="143" as="geometry" />
+        </mxCell>
+        <mxCell id="card_34" value="&lt;span style=&quot;font-family:Segoe UI,Arial,sans-serif;font-size:12.8px;color:#000000;&quot;&gt;Luồng C — Upload file .csv Sàng lọc hàng loạt&lt;/span&gt;" style="swimlane;fontStyle=1;startSize=32;horizontal=1;rounded=1;arcSize=8;fillColor=#ffffff;strokeColor=#000000;strokeWidth=2;fontColor=#000000;swimlaneFillColor=#ffffff;whiteSpace=wrap;html=1;collapsible=0;" vertex="1" parent="1">
+          <mxGeometry x="52" y="705" width="376" height="170" as="geometry" />
+        </mxCell>
+        <mxCell id="txt_35" value="&lt;div style=&quot;font-family:Segoe UI,Arial,sans-serif;font-size:11.5px;color:#000000;line-height:1.4;&quot;&gt;• &lt;b&gt;uploadCsv() (L65)&lt;/b&gt; gửi FormData chứa file .csv&lt;br&gt;  và ngưỡng θ lên /api/predict_csv&lt;br&gt;• Vẽ bảng danh sách (xếp nguy cơ cao lên đầu)&lt;br&gt;• Bấm 1 dòng → &lt;b&gt;inspectBatchRow() (L94)&lt;/b&gt; mở&lt;br&gt;  chi tiết bệnh nhân đó lên thẻ Kết quả&lt;/div&gt;" style="text;html=1;strokeColor=none;fillColor=none;align=center;verticalAlign=middle;whiteSpace=wrap;spacingLeft=8;spacingRight=8;" vertex="1" parent="card_34">
+          <mxGeometry x="0" y="32" width="376" height="138" as="geometry" />
+        </mxCell>
+        <mxCell id="card_36" value="&lt;span style=&quot;font-family:Segoe UI,Arial,sans-serif;font-size:12.8px;color:#000000;&quot;&gt;app.py (L60–80): POST /api/predict_csv&lt;/span&gt;" style="swimlane;fontStyle=1;startSize=32;horizontal=1;rounded=1;arcSize=8;fillColor=#ffffff;strokeColor=#000000;strokeWidth=2;fontColor=#000000;swimlaneFillColor=#ffffff;whiteSpace=wrap;html=1;collapsible=0;" vertex="1" parent="1">
+          <mxGeometry x="497" y="705" width="350" height="170" as="geometry" />
+        </mxCell>
+        <mxCell id="txt_37" value="&lt;div style=&quot;font-family:Segoe UI,Arial,sans-serif;font-size:11.5px;color:#000000;line-height:1.4;&quot;&gt;• &lt;b&gt;api_predict_csv() (L61)&lt;/b&gt; đọc file CSV tải lên&lt;br&gt;  (nếu chưa chọn file thì dùng 10 ca mẫu sẵn)&lt;br&gt;• Gọi hàm sàng lọc hàng loạt, đếm số ca&lt;br&gt;  nguy cơ cao / an toàn rồi trả JSON bảng&lt;/div&gt;" style="text;html=1;strokeColor=none;fillColor=none;align=center;verticalAlign=middle;whiteSpace=wrap;spacingLeft=8;spacingRight=8;" vertex="1" parent="card_36">
+          <mxGeometry x="0" y="32" width="350" height="138" as="geometry" />
+        </mxCell>
+        <mxCell id="card_38" value="&lt;span style=&quot;font-family:Segoe UI,Arial,sans-serif;font-size:12.8px;color:#000000;&quot;&gt;core/mlp_model.py — Sàng lọc danh sách CSV&lt;/span&gt;" style="swimlane;fontStyle=1;startSize=32;horizontal=1;rounded=1;arcSize=8;fillColor=#ffffff;strokeColor=#000000;strokeWidth=2;fontColor=#000000;swimlaneFillColor=#ffffff;whiteSpace=wrap;html=1;collapsible=0;" vertex="1" parent="1">
+          <mxGeometry x="917" y="705" width="410" height="170" as="geometry" />
+        </mxCell>
+        <mxCell id="txt_39" value="&lt;div style=&quot;font-family:Segoe UI,Arial,sans-serif;font-size:11.5px;color:#000000;line-height:1.4;&quot;&gt;• &lt;b&gt;doc_danh_sach_benh_an() (L300)&lt;/b&gt;: đọc các cột&lt;br&gt;  ma_bn, ho_ten và 13 chỉ số lâm sàng từ CSV&lt;br&gt;• &lt;b&gt;sang_loc_hang_loat() (L314)&lt;/b&gt;: lặp qua từng&lt;br&gt;  bệnh nhân gọi du_doan_1_nguoi() rồi sort giảm dần&lt;br&gt;  theo xác suất nguy cơ (cao nhất lên đầu)&lt;/div&gt;" style="text;html=1;strokeColor=none;fillColor=none;align=center;verticalAlign=middle;whiteSpace=wrap;spacingLeft=8;spacingRight=8;" vertex="1" parent="card_38">
+          <mxGeometry x="0" y="32" width="410" height="138" as="geometry" />
+        </mxCell>
+        <mxCell id="card_40" value="&lt;span style=&quot;font-family:Segoe UI,Arial,sans-serif;font-size:12.8px;color:#000000;&quot;&gt;Luồng D — Tab 2: Bấm nút Huấn luyện lại&lt;/span&gt;" style="swimlane;fontStyle=1;startSize=32;horizontal=1;rounded=1;arcSize=8;fillColor=#ffffff;strokeColor=#000000;strokeWidth=2;fontColor=#000000;swimlaneFillColor=#ffffff;whiteSpace=wrap;html=1;collapsible=0;" vertex="1" parent="1">
+          <mxGeometry x="52" y="905" width="376" height="165" as="geometry" />
+        </mxCell>
+        <mxCell id="txt_41" value="&lt;div style=&quot;font-family:Segoe UI,Arial,sans-serif;font-size:11.5px;color:#000000;line-height:1.4;&quot;&gt;• &lt;b&gt;switchTab() (L8)&lt;/b&gt; chuyển sang Tab 2&lt;br&gt;• &lt;b&gt;retrainModel() (L147)&lt;/b&gt; gửi lr, epochs mới&lt;br&gt;• Nhận kết quả → gọi &lt;b&gt;drawLossChart() (L113)&lt;/b&gt;&lt;br&gt;  vẽ lại đường Train/Val Loss + bảng Baseline&lt;br&gt;  + vạch xanh Early Stopping + Grad Check&lt;/div&gt;" style="text;html=1;strokeColor=none;fillColor=none;align=center;verticalAlign=middle;whiteSpace=wrap;spacingLeft=8;spacingRight=8;" vertex="1" parent="card_40">
+          <mxGeometry x="0" y="32" width="376" height="133" as="geometry" />
+        </mxCell>
+        <mxCell id="card_42" value="&lt;span style=&quot;font-family:Segoe UI,Arial,sans-serif;font-size:12.8px;color:#000000;&quot;&gt;app.py (L83–92): POST /api/retrain&lt;/span&gt;" style="swimlane;fontStyle=1;startSize=32;horizontal=1;rounded=1;arcSize=8;fillColor=#ffffff;strokeColor=#000000;strokeWidth=2;fontColor=#000000;swimlaneFillColor=#ffffff;whiteSpace=wrap;html=1;collapsible=0;" vertex="1" parent="1">
+          <mxGeometry x="497" y="905" width="350" height="165" as="geometry" />
+        </mxCell>
+        <mxCell id="txt_43" value="&lt;div style=&quot;font-family:Segoe UI,Arial,sans-serif;font-size:11.5px;color:#000000;line-height:1.4;&quot;&gt;• &lt;b&gt;api_retrain() (L84)&lt;/b&gt; đọc lr, epochs mới&lt;br&gt;• Gọi lại &lt;b&gt;huan_luyen_mo_hinh() (L91)&lt;/b&gt; cập nhật&lt;br&gt;  biến toàn cục MODEL bằng NumPy thuần&lt;br&gt;• Trả JSON chứa Loss mới, Grad Check &amp; Baseline&lt;/div&gt;" style="text;html=1;strokeColor=none;fillColor=none;align=center;verticalAlign=middle;whiteSpace=wrap;spacingLeft=8;spacingRight=8;" vertex="1" parent="card_42">
+          <mxGeometry x="0" y="32" width="350" height="133" as="geometry" />
+        </mxCell>
+        <mxCell id="card_44" value="&lt;span style=&quot;font-family:Segoe UI,Arial,sans-serif;font-size:12.8px;color:#000000;&quot;&gt;core/mlp_model.py — Huấn luyện lại &amp; Baseline&lt;/span&gt;" style="swimlane;fontStyle=1;startSize=32;horizontal=1;rounded=1;arcSize=8;fillColor=#ffffff;strokeColor=#000000;strokeWidth=2;fontColor=#000000;swimlaneFillColor=#ffffff;whiteSpace=wrap;html=1;collapsible=0;" vertex="1" parent="1">
+          <mxGeometry x="917" y="905" width="410" height="165" as="geometry" />
+        </mxCell>
+        <mxCell id="txt_45" value="&lt;div style=&quot;font-family:Segoe UI,Arial,sans-serif;font-size:11.5px;color:#000000;line-height:1.4;&quot;&gt;• &lt;b&gt;huan_luyen_mo_hinh() (L181)&lt;/b&gt;: chạy lại toàn bộ&lt;br&gt;  quy trình 70/15/15 → &lt;b&gt;kiem_tra_dao_ham() (L110)&lt;/b&gt;&lt;br&gt;  → Backprop + Early Stopping (patience=35)&lt;br&gt;• Chạy lại 2 Baseline (L143, L160) để so sánh&lt;/div&gt;" style="text;html=1;strokeColor=none;fillColor=none;align=center;verticalAlign=middle;whiteSpace=wrap;spacingLeft=8;spacingRight=8;" vertex="1" parent="card_44">
+          <mxGeometry x="0" y="32" width="410" height="133" as="geometry" />
+        </mxCell>
+        <mxCell id="card_46" value="&lt;span style=&quot;font-family:Segoe UI,Arial,sans-serif;font-size:12.8px;color:#000000;&quot;&gt;ho_so_kham_mau.csv&lt;/span&gt;" style="swimlane;fontStyle=1;startSize=32;horizontal=1;rounded=1;arcSize=8;fillColor=#ffffff;strokeColor=#000000;strokeWidth=2;fontColor=#000000;swimlaneFillColor=#ffffff;whiteSpace=wrap;html=1;collapsible=0;" vertex="1" parent="1">
+          <mxGeometry x="1398" y="350" width="270" height="210" as="geometry" />
+        </mxCell>
+        <mxCell id="txt_47" value="&lt;div style=&quot;font-family:Segoe UI,Arial,sans-serif;font-size:11.5px;color:#000000;line-height:1.4;&quot;&gt;&lt;b&gt;10 hồ sơ bệnh án mẫu&lt;/b&gt;&lt;br&gt;(BN-001 → BN-010)&lt;br&gt;&lt;br&gt;Gồm ma_bn, ho_ten và&lt;br&gt;13 chỉ số thật từ UCI.&lt;br&gt;&lt;br&gt;&lt;i&gt;Dùng cho Dropdown chọn&lt;br&gt;nhanh &amp; nút Tải CSV mẫu&lt;/i&gt;&lt;/div&gt;" style="text;html=1;strokeColor=none;fillColor=none;align=center;verticalAlign=middle;whiteSpace=wrap;spacingLeft=8;spacingRight=8;" vertex="1" parent="card_46">
+          <mxGeometry x="0" y="32" width="270" height="178" as="geometry" />
+        </mxCell>
+        <mxCell id="card_48" value="&lt;span style=&quot;font-family:Segoe UI,Arial,sans-serif;font-size:12.8px;color:#000000;&quot;&gt;heart_disease_cleveland.csv&lt;/span&gt;" style="swimlane;fontStyle=1;startSize=32;horizontal=1;rounded=1;arcSize=8;fillColor=#ffffff;strokeColor=#000000;strokeWidth=2;fontColor=#000000;swimlaneFillColor=#ffffff;whiteSpace=wrap;html=1;collapsible=0;" vertex="1" parent="1">
+          <mxGeometry x="1398" y="725" width="270" height="225" as="geometry" />
+        </mxCell>
+        <mxCell id="txt_49" value="&lt;div style=&quot;font-family:Segoe UI,Arial,sans-serif;font-size:11.5px;color:#000000;line-height:1.4;&quot;&gt;&lt;b&gt;297 bệnh nhân UCI&lt;/b&gt;&lt;br&gt;(Đã lọc sạch, 0 ô trống)&lt;br&gt;&lt;br&gt;13 đặc trưng lâm sàng +&lt;br&gt;nhãn target (0: Khỏe, 1: Bệnh).&lt;br&gt;&lt;br&gt;&lt;i&gt;Chia 70% Train (208),&lt;br&gt;15% Val (44), 15% Test (45)&lt;/i&gt;&lt;/div&gt;" style="text;html=1;strokeColor=none;fillColor=none;align=center;verticalAlign=middle;whiteSpace=wrap;spacingLeft=8;spacingRight=8;" vertex="1" parent="card_48">
+          <mxGeometry x="0" y="32" width="270" height="193" as="geometry" />
+        </mxCell>
+        <mxCell id="edge_50" value="&lt;span style=&quot;font-family:Segoe UI,Arial,sans-serif;font-size:11px;font-weight:700;color:#000000;&quot;&gt;GET /&lt;/span&gt;" style="html=1;rounded=1;edgeStyle=orthogonalEdgeStyle;strokeColor=#000000;strokeWidth=2;endArrow=block;endFill=1;labelBackgroundColor=#ffffff;exitX=1;exitY=0.35;exitDx=0;exitDy=0;entryX=0;entryY=0.35;entryDx=0;entryDy=0;" edge="1" parent="1" source="card_24" target="card_26">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="edge_51" value="&lt;span style=&quot;font-family:Segoe UI,Arial,sans-serif;font-size:11px;font-weight:700;color:#000000;&quot;&gt;HTML + JSON&lt;/span&gt;" style="html=1;rounded=1;edgeStyle=orthogonalEdgeStyle;strokeColor=#000000;strokeWidth=2;endArrow=block;endFill=1;labelBackgroundColor=#ffffff;dashed=1;dashPattern=6 4;exitX=0;exitY=0.72;exitDx=0;exitDy=0;entryX=1;entryY=0.72;entryDx=0;entryDy=0;" edge="1" parent="1" source="card_26" target="card_24">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="edge_52" value="&lt;span style=&quot;font-family:Segoe UI,Arial,sans-serif;font-size:11px;font-weight:700;color:#000000;&quot;&gt;Tải mẫu&lt;/span&gt;" style="html=1;rounded=1;edgeStyle=orthogonalEdgeStyle;strokeColor=#000000;strokeWidth=2;endArrow=block;endFill=1;labelBackgroundColor=#ffffff;dashed=1;dashPattern=6 4;exitX=1;exitY=0.5;exitDx=0;exitDy=0;entryX=0;entryY=0.35;entryDx=0;entryDy=0;" edge="1" parent="1" source="card_26" target="card_46">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="edge_53" value="&lt;span style=&quot;font-family:Segoe UI,Arial,sans-serif;font-size:11px;font-weight:700;color:#000000;&quot;&gt;POST JSON&lt;/span&gt;" style="html=1;rounded=1;edgeStyle=orthogonalEdgeStyle;strokeColor=#000000;strokeWidth=2;endArrow=block;endFill=1;labelBackgroundColor=#ffffff;exitX=1;exitY=0.35;exitDx=0;exitDy=0;entryX=0;entryY=0.35;entryDx=0;entryDy=0;" edge="1" parent="1" source="card_28" target="card_30">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="edge_54" value="&lt;span style=&quot;font-family:Segoe UI,Arial,sans-serif;font-size:11px;font-weight:700;color:#000000;&quot;&gt;Gọi hàm&lt;/span&gt;" style="html=1;rounded=1;edgeStyle=orthogonalEdgeStyle;strokeColor=#000000;strokeWidth=2;endArrow=block;endFill=1;labelBackgroundColor=#ffffff;exitX=1;exitY=0.35;exitDx=0;exitDy=0;entryX=0;entryY=0.35;entryDx=0;entryDy=0;" edge="1" parent="1" source="card_30" target="card_32">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="edge_55" value="&lt;span style=&quot;font-family:Segoe UI,Arial,sans-serif;font-size:11px;font-weight:700;color:#000000;&quot;&gt;p, 0/1, TP..TN&lt;/span&gt;" style="html=1;rounded=1;edgeStyle=orthogonalEdgeStyle;strokeColor=#000000;strokeWidth=2;endArrow=block;endFill=1;labelBackgroundColor=#ffffff;dashed=1;dashPattern=6 4;exitX=0;exitY=0.72;exitDx=0;exitDy=0;entryX=1;entryY=0.72;entryDx=0;entryDy=0;" edge="1" parent="1" source="card_32" target="card_30">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="edge_56" value="&lt;span style=&quot;font-family:Segoe UI,Arial,sans-serif;font-size:11px;font-weight:700;color:#000000;&quot;&gt;Trả JSON&lt;/span&gt;" style="html=1;rounded=1;edgeStyle=orthogonalEdgeStyle;strokeColor=#000000;strokeWidth=2;endArrow=block;endFill=1;labelBackgroundColor=#ffffff;dashed=1;dashPattern=6 4;exitX=0;exitY=0.72;exitDx=0;exitDy=0;entryX=1;entryY=0.72;entryDx=0;entryDy=0;" edge="1" parent="1" source="card_30" target="card_28">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="edge_57" value="&lt;span style=&quot;font-family:Segoe UI,Arial,sans-serif;font-size:11px;font-weight:700;color:#000000;&quot;&gt;POST CSV&lt;/span&gt;" style="html=1;rounded=1;edgeStyle=orthogonalEdgeStyle;strokeColor=#000000;strokeWidth=2;endArrow=block;endFill=1;labelBackgroundColor=#ffffff;exitX=1;exitY=0.35;exitDx=0;exitDy=0;entryX=0;entryY=0.35;entryDx=0;entryDy=0;" edge="1" parent="1" source="card_34" target="card_36">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="edge_58" value="&lt;span style=&quot;font-family:Segoe UI,Arial,sans-serif;font-size:11px;font-weight:700;color:#000000;&quot;&gt;Gọi hàm&lt;/span&gt;" style="html=1;rounded=1;edgeStyle=orthogonalEdgeStyle;strokeColor=#000000;strokeWidth=2;endArrow=block;endFill=1;labelBackgroundColor=#ffffff;exitX=1;exitY=0.35;exitDx=0;exitDy=0;entryX=0;entryY=0.35;entryDx=0;entryDy=0;" edge="1" parent="1" source="card_36" target="card_38">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="edge_59" value="&lt;span style=&quot;font-family:Segoe UI,Arial,sans-serif;font-size:11px;font-weight:700;color:#000000;&quot;&gt;Bảng xếp hạng&lt;/span&gt;" style="html=1;rounded=1;edgeStyle=orthogonalEdgeStyle;strokeColor=#000000;strokeWidth=2;endArrow=block;endFill=1;labelBackgroundColor=#ffffff;dashed=1;dashPattern=6 4;exitX=0;exitY=0.72;exitDx=0;exitDy=0;entryX=1;entryY=0.72;entryDx=0;entryDy=0;" edge="1" parent="1" source="card_38" target="card_36">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="edge_60" value="&lt;span style=&quot;font-family:Segoe UI,Arial,sans-serif;font-size:11px;font-weight:700;color:#000000;&quot;&gt;Trả JSON&lt;/span&gt;" style="html=1;rounded=1;edgeStyle=orthogonalEdgeStyle;strokeColor=#000000;strokeWidth=2;endArrow=block;endFill=1;labelBackgroundColor=#ffffff;dashed=1;dashPattern=6 4;exitX=0;exitY=0.72;exitDx=0;exitDy=0;entryX=1;entryY=0.72;entryDx=0;entryDy=0;" edge="1" parent="1" source="card_36" target="card_34">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="edge_61" value="&lt;span style=&quot;font-family:Segoe UI,Arial,sans-serif;font-size:11px;font-weight:700;color:#000000;&quot;&gt;CSV mẫu&lt;/span&gt;" style="html=1;rounded=1;edgeStyle=orthogonalEdgeStyle;strokeColor=#000000;strokeWidth=2;endArrow=block;endFill=1;labelBackgroundColor=#ffffff;dashed=1;dashPattern=6 4;exitX=0.5;exitY=1;exitDx=0;exitDy=0;entryX=1;entryY=0.3;entryDx=0;entryDy=0;" edge="1" parent="1" source="card_46" target="card_38">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="1533" y="620" />
+              <mxPoint x="1355" y="620" />
+              <mxPoint x="1355" y="756" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="edge_62" value="&lt;span style=&quot;font-family:Segoe UI,Arial,sans-serif;font-size:11px;font-weight:700;color:#000000;&quot;&gt;POST lr, ep&lt;/span&gt;" style="html=1;rounded=1;edgeStyle=orthogonalEdgeStyle;strokeColor=#000000;strokeWidth=2;endArrow=block;endFill=1;labelBackgroundColor=#ffffff;exitX=1;exitY=0.35;exitDx=0;exitDy=0;entryX=0;entryY=0.35;entryDx=0;entryDy=0;" edge="1" parent="1" source="card_40" target="card_42">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="edge_63" value="&lt;span style=&quot;font-family:Segoe UI,Arial,sans-serif;font-size:11px;font-weight:700;color:#000000;&quot;&gt;Train lại&lt;/span&gt;" style="html=1;rounded=1;edgeStyle=orthogonalEdgeStyle;strokeColor=#000000;strokeWidth=2;endArrow=block;endFill=1;labelBackgroundColor=#ffffff;exitX=1;exitY=0.35;exitDx=0;exitDy=0;entryX=0;entryY=0.35;entryDx=0;entryDy=0;" edge="1" parent="1" source="card_42" target="card_44">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="edge_64" value="&lt;span style=&quot;font-family:Segoe UI,Arial,sans-serif;font-size:11px;font-weight:700;color:#000000;&quot;&gt;Loss + Cmp&lt;/span&gt;" style="html=1;rounded=1;edgeStyle=orthogonalEdgeStyle;strokeColor=#000000;strokeWidth=2;endArrow=block;endFill=1;labelBackgroundColor=#ffffff;dashed=1;dashPattern=6 4;exitX=0;exitY=0.72;exitDx=0;exitDy=0;entryX=1;entryY=0.72;entryDx=0;entryDy=0;" edge="1" parent="1" source="card_44" target="card_42">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="edge_65" value="&lt;span style=&quot;font-family:Segoe UI,Arial,sans-serif;font-size:11px;font-weight:700;color:#000000;&quot;&gt;Trả JSON&lt;/span&gt;" style="html=1;rounded=1;edgeStyle=orthogonalEdgeStyle;strokeColor=#000000;strokeWidth=2;endArrow=block;endFill=1;labelBackgroundColor=#ffffff;dashed=1;dashPattern=6 4;exitX=0;exitY=0.72;exitDx=0;exitDy=0;entryX=1;entryY=0.72;entryDx=0;entryDy=0;" edge="1" parent="1" source="card_42" target="card_40">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="edge_66" value="&lt;span style=&quot;font-family:Segoe UI,Arial,sans-serif;font-size:11px;font-weight:700;color:#000000;&quot;&gt;Đọc 297 ca&lt;/span&gt;" style="html=1;rounded=1;edgeStyle=orthogonalEdgeStyle;strokeColor=#000000;strokeWidth=2;endArrow=block;endFill=1;labelBackgroundColor=#ffffff;dashed=1;dashPattern=6 4;exitX=0.5;exitY=1;exitDx=0;exitDy=0;entryX=1;entryY=0.5;entryDx=0;entryDy=0;" edge="1" parent="1" source="card_48" target="card_44">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="1533" y="987" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>
