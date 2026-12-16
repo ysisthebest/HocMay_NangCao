@@ -1,0 +1,191 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Sàng Lọc Bệnh Tim — Mạng MLP (NumPy)</title>
+  <link rel="stylesheet" href="/static/style.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="wrap topbar-inner">
+      <div>
+        <h1>Sàng lọc Nguy cơ Bệnh Tim — Mạng MLP</h1>
+        <p>Kiến trúc 13 → 16 → 8 → 1 (369 tham số) • Cài đặt 100% bằng NumPy thuần</p>
+      </div>
+      <nav class="tabs">
+        <button class="tab-btn active" onclick="switchTab('tab-screen', this)">1. Sàng lọc bệnh nhân</button>
+        <button class="tab-btn" onclick="switchTab('tab-eval', this)">2. Đánh giá mô hình</button>
+      </nav>
+    </div>
+  </header>
+
+  <main class="wrap">
+    <!-- ==================== TAB 1: SÀNG LỌC BỆNH NHÂN (SIÊU GỌN, THOÁNG) ==================== -->
+    <section id="tab-screen" class="tab-pane active">
+      <div class="card">
+        <div class="toolbar">
+          <div class="field" style="flex:1.4; min-width:240px;">
+            <label for="patient_select">Chọn nhanh Hồ sơ bệnh án</label>
+            <select id="patient_select" onchange="onSelectPatient()">
+              {% for p in patients %}
+              <option value="{{ loop.index0 }}">{{ p.ma_bn }} — {{ p.ho_ten }} ({{ p.features.age|int }} tuổi, {{ 'Nam' if p.features.sex == 1 else 'Nữ' }})</option>
+              {% endfor %}
+            </select>
+          </div>
+          <div class="field" style="flex:1; min-width:200px;">
+            <label>Hoặc Upload file hồ sơ (.csv) <a href="/download_sample" class="mini-link">Tải mẫu</a></label>
+            <div class="row-gap">
+              <input type="file" id="csv_file" accept=".csv" />
+              <button type="button" class="btn" onclick="uploadCsv()">Sàng lọc</button>
+            </div>
+          </div>
+        </div>
+
+        <details class="edit-panel">
+          <summary>Xem / Chỉnh sửa thử 13 chỉ số xét nghiệm của bệnh nhân đang chọn</summary>
+          <div class="form-grid">
+            <div class="field"><label>Tuổi (age)</label><input type="number" id="f_age" onchange="predictNow()" /></div>
+            <div class="field"><label>Giới tính</label><select id="f_sex" onchange="predictNow()"><option value="1">Nam</option><option value="0">Nữ</option></select></div>
+            <div class="field"><label>Huyết áp (BT &lt;120)</label><input type="number" id="f_trestbps" onchange="predictNow()" /></div>
+            <div class="field"><label>Cholesterol (BT &lt;200)</label><input type="number" id="f_chol" onchange="predictNow()" /></div>
+            <div class="field"><label>Đường huyết &gt;120</label><select id="f_fbs" onchange="predictNow()"><option value="0">Không</option><option value="1">Có</option></select></div>
+            <div class="field"><label>Nhịp tim max</label><input type="number" id="f_thalach" onchange="predictNow()" /></div>
+            <div class="field"><label>Loại đau ngực (cp)</label><select id="f_cp" onchange="predictNow()"><option value="1">1 - Điển hình</option><option value="2">2 - Không điển hình</option><option value="3">3 - Không do tim</option><option value="4">4 - Không triệu chứng</option></select></div>
+            <div class="field"><label>Điện tâm đồ</label><select id="f_restecg" onchange="predictNow()"><option value="0">Bình thường</option><option value="1">Bất thường ST-T</option><option value="2">Phì đại thất trái</option></select></div>
+            <div class="field"><label>Đau khi gắng sức</label><select id="f_exang" onchange="predictNow()"><option value="0">Không</option><option value="1">Có</option></select></div>
+            <div class="field"><label>Độ chênh ST</label><input type="number" id="f_oldpeak" step="0.1" onchange="predictNow()" /></div>
+            <div class="field"><label>Độ dốc ST</label><select id="f_slope" onchange="predictNow()"><option value="1">Dốc lên</option><option value="2">Đi ngang</option><option value="3">Dốc xuống</option></select></div>
+            <div class="field"><label>Số mạch vành hẹp</label><select id="f_ca" onchange="predictNow()"><option value="0">0</option><option value="1">1</option><option value="2">2</option><option value="3">3</option></select></div>
+            <div class="field"><label>Tưới máu (thal)</label><select id="f_thal" onchange="predictNow()"><option value="3">Bình thường</option><option value="6">Cố định</option><option value="7">Có hồi phục</option></select></div>
+          </div>
+        </details>
+      </div>
+
+      <!-- KẾT QUẢ CHẨN ĐOÁN TO, THOÁNG, RÕ RÀNG -->
+      <div id="result_card" class="card result-card">
+        <div class="res-head">
+          <div>
+            <div class="res-sub" id="current_patient_title">Hồ sơ bệnh nhân</div>
+            <div class="res-title" id="res_conclusion">--</div>
+          </div>
+          <div class="res-score">
+            <span class="prob-big" id="res_prob">--%</span>
+            <span class="res-sub" id="res_formula">--</span>
+          </div>
+        </div>
+        <div class="bar-track"><div id="gauge_fill" class="bar-fill"></div></div>
+        <div class="warn-wrap">
+          <div class="warn-label">Dấu hiệu lâm sàng nổi bật:</div>
+          <ul id="warn_list" class="warn-list"></ul>
+        </div>
+      </div>
+
+      <!-- BẢNG SÀNG LỌC HÀNG LOẠT TỪ CSV -->
+      <div class="card">
+        <div class="card-head">
+          <h2>Danh sách Sàng lọc Hàng loạt (Xếp ca nguy cơ cao lên đầu)</h2>
+          <span id="csv_summary" class="muted"></span>
+        </div>
+        <div class="table-wrap">
+          <table class="tbl">
+            <thead>
+              <tr><th>Mã BN</th><th>Họ tên</th><th>Tuổi / Giới</th><th>Xác suất bệnh</th><th>Ưu tiên</th></tr>
+            </thead>
+            <tbody id="csv_tbody"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== TAB 2: ĐÁNH GIÁ MÔ HÌNH (HỌC MÁY NÂNG CAO) ==================== -->
+    <section id="tab-eval" class="tab-pane">
+      <div class="kpi-strip">
+        <div class="kpi-box">
+          <span class="k">Chia phân tầng (Chống rò rỉ)</span>
+          <span class="v">{{ summary.n_train }} Train • {{ summary.n_val }} Val • {{ summary.n_test }} Test</span>
+        </div>
+        <div class="kpi-box">
+          <span class="k">Early Stopping (Best Checkpoint)</span>
+          <span class="v" id="lbl_best_ep">Epoch {{ summary.best_epoch }} / {{ summary.epochs_ran }}</span>
+        </div>
+        <div class="kpi-box">
+          <span class="k">Gradient Checking (Đạo hàm số)</span>
+          <span class="v ok" id="lbl_grad">{{ summary.grad_check.max_error }} (ĐẠT)</span>
+        </div>
+      </div>
+
+      <!-- BẢNG SO SÁNH BASELINE -->
+      <div class="card">
+        <div class="card-head">
+          <h2>So sánh Mô hình Đề xuất với các Baseline tự cài đặt (Tập Test {{ summary.n_test }} ca, θ = 0.50)</h2>
+        </div>
+        <div class="table-wrap">
+          <table class="tbl">
+            <thead>
+              <tr><th>Mô hình (100% NumPy thuần)</th><th>Số tham số</th><th>Accuracy</th><th>Precision</th><th>Recall</th><th>F1-Score</th><th>FN (Bỏ sót)</th></tr>
+            </thead>
+            <tbody id="cmp_tbody">
+              {% for r in summary.comparison %}
+              <tr class="{% if r.highlight %}row-hi{% endif %}">
+                <td style="text-align:left;">{{ r.name }}</td>
+                <td>{{ r.params }}</td>
+                <td>{{ r.accuracy }}%</td>
+                <td>{{ r.precision }}%</td>
+                <td>{{ r.recall }}%</td>
+                <td>{{ r.f1 }}%</td>
+                <td><strong>{{ r.FN }}</strong></td>
+              </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- BIỂU ĐỒ LOSS + MA TRẬN NHẦM LẪN & NGƯỠNG -->
+      <div class="grid-2">
+        <div class="card">
+          <div class="card-head"><h2>Đường cong học tập (Train vs Validation Loss)</h2></div>
+          <canvas id="lossCanvas" width="460" height="240"></canvas>
+          <div class="retrain-row">
+            <div class="field"><label>Tốc độ học (lr)</label><input type="number" id="rt_lr" step="0.005" value="{{ summary.lr }}" /></div>
+            <div class="field"><label>Max Epochs</label><input type="number" id="rt_ep" step="20" value="{{ summary.epochs }}" /></div>
+            <button type="button" class="btn" id="btn_retrain" onclick="retrainModel()">Huấn luyện lại</button>
+          </div>
+          <div id="rt_status" class="muted" style="margin-top:8px;"></div>
+        </div>
+
+        <div class="card">
+          <div class="card-head"><h2>Ma trận nhầm lẫn &amp; Điều chỉnh Ngưỡng θ</h2></div>
+          <div class="field" style="margin-bottom:14px;">
+            <label>Ngưỡng quyết định θ: <strong id="lbl_thr" style="color:#2563eb;">0.50</strong> <span class="muted">(Hạ ngưỡng giúp giảm ca bỏ sót bệnh FN)</span></label>
+            <input type="range" id="f_thr" min="0.20" max="0.80" step="0.05" value="0.50" oninput="onThresholdChange()" />
+          </div>
+          <div class="cm-grid">
+            <div class="cm tn"><strong id="cm_tn">--</strong>TN (Đúng khỏe)</div>
+            <div class="cm fp"><strong id="cm_fp">--</strong>FP (Báo nhầm)</div>
+            <div class="cm fn"><strong id="cm_fn">--</strong>FN (Bỏ sót bệnh)</div>
+            <div class="cm tp"><strong id="cm_tp">--</strong>TP (Đúng bệnh)</div>
+          </div>
+          <div class="mini-kpis">
+            <div><span>Accuracy</span><strong id="k_acc">--</strong></div>
+            <div><span>Precision</span><strong id="k_prec">--</strong></div>
+            <div><span>Recall</span><strong id="k_rec" style="color:#dc2626;">--</strong></div>
+            <div><span>F1-Score</span><strong id="k_f1" style="color:#059669;">--</strong></div>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    window.INITIAL_PATIENTS = {{ patients | tojson }};
+    window.INITIAL_LOSS = {
+      train: {{ summary.train_losses | tojson }},
+      val: {{ summary.val_losses | tojson }},
+      bestEpoch: {{ summary.best_epoch }}
+    };
+  </script>
+  <script src="/static/main.js"></script>
+</body>
+</html>
