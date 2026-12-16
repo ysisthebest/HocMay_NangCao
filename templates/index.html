@@ -1,0 +1,187 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Kiểm Định Chất Lượng Nước Uống — Mạng MLP (NumPy)</title>
+  <link rel="stylesheet" href="/static/style.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="wrap topbar-inner">
+      <div>
+        <h1>Kiểm định Chất lượng Nước Uống — Mạng MLP</h1>
+        <p>Kiến trúc 9 → 32 → 16 → 1 (865 tham số) • Cài đặt 100% bằng NumPy thuần</p>
+      </div>
+      <nav class="tabs">
+        <button class="tab-btn active" onclick="switchTab('tab-screen', this)">1. Kiểm định mẫu nước</button>
+        <button class="tab-btn" onclick="switchTab('tab-eval', this)">2. Đánh giá mô hình</button>
+      </nav>
+    </div>
+  </header>
+
+  <main class="wrap">
+    <!-- ==================== TAB 1: KIỂM ĐỊNH MẪU NƯỚC ==================== -->
+    <section id="tab-screen" class="tab-pane active">
+      <div class="card">
+        <div class="toolbar">
+          <div class="field" style="flex:1.4; min-width:240px;">
+            <label for="sample_select">Chọn nhanh Mẫu xét nghiệm nước</label>
+            <select id="sample_select" onchange="onSelectSample()">
+              {% for s in samples %}
+              <option value="{{ loop.index0 }}">{{ s.ma_mau }} — {{ s.dia_diem }} (pH {{ "%.2f"|format(s.features.ph) }})</option>
+              {% endfor %}
+            </select>
+          </div>
+          <div class="field" style="flex:1; min-width:200px;">
+            <label>Hoặc Upload file xét nghiệm (.csv) <a href="/download_sample" class="mini-link">Tải mẫu</a></label>
+            <div class="row-gap">
+              <input type="file" id="csv_file" accept=".csv" />
+              <button type="button" class="btn" onclick="uploadCsv()">Kiểm định</button>
+            </div>
+          </div>
+        </div>
+
+        <details class="edit-panel">
+          <summary>Xem / Chỉnh sửa thử 9 chỉ số hóa lý của mẫu nước đang chọn</summary>
+          <div class="form-grid">
+            <div class="field"><label>Độ pH (WHO: 6.5–8.5)</label><input type="number" id="f_ph" step="0.1" onchange="predictNow()" /></div>
+            <div class="field"><label>Độ cứng (Hardness, mg/L)</label><input type="number" id="f_Hardness" step="1" onchange="predictNow()" /></div>
+            <div class="field"><label>Tổng chất rắn TDS (ppm)</label><input type="number" id="f_Solids" step="100" onchange="predictNow()" /></div>
+            <div class="field"><label>Chloramines (ppm)</label><input type="number" id="f_Chloramines" step="0.1" onchange="predictNow()" /></div>
+            <div class="field"><label>Sulfate (mg/L)</label><input type="number" id="f_Sulfate" step="1" onchange="predictNow()" /></div>
+            <div class="field"><label>Độ dẫn điện (µS/cm)</label><input type="number" id="f_Conductivity" step="1" onchange="predictNow()" /></div>
+            <div class="field"><label>Cacbon hữu cơ (ppm)</label><input type="number" id="f_Organic_carbon" step="0.1" onchange="predictNow()" /></div>
+            <div class="field"><label>Trihalomethanes (µg/L)</label><input type="number" id="f_Trihalomethanes" step="0.5" onchange="predictNow()" /></div>
+            <div class="field"><label>Độ đục (Turbidity, NTU)</label><input type="number" id="f_Turbidity" step="0.1" onchange="predictNow()" /></div>
+          </div>
+        </details>
+      </div>
+
+      <!-- KẾT QUẢ KIỂM ĐỊNH -->
+      <div id="result_card" class="card result-card">
+        <div class="res-head">
+          <div>
+            <div class="res-sub" id="current_sample_title">Mẫu nước</div>
+            <div class="res-title" id="res_conclusion">--</div>
+          </div>
+          <div class="res-score">
+            <span class="prob-big" id="res_prob">--%</span>
+            <span class="res-sub" id="res_formula">--</span>
+          </div>
+        </div>
+        <div class="bar-track"><div id="gauge_fill" class="bar-fill"></div></div>
+        <div class="warn-wrap">
+          <div class="warn-label">Đánh giá các chỉ số hóa lý vượt chuẩn WHO / đáng lưu ý:</div>
+          <ul id="warn_list" class="warn-list"></ul>
+        </div>
+      </div>
+
+      <!-- BẢNG KIỂM ĐỊNH HÀNG LOẠT TỪ CSV -->
+      <div class="card">
+        <div class="card-head">
+          <h2>Danh sách Kiểm định Hàng loạt (Xếp mẫu chưa đạt chuẩn lên đầu)</h2>
+          <span id="csv_summary" class="muted"></span>
+        </div>
+        <div class="table-wrap">
+          <table class="tbl">
+            <thead>
+              <tr><th>Mã mẫu</th><th>Trạm / Nguồn nước</th><th>pH • Độ đục</th><th>Xác suất đạt chuẩn</th><th>Kết luận</th></tr>
+            </thead>
+            <tbody id="csv_tbody"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== TAB 2: ĐÁNH GIÁ MÔ HÌNH ==================== -->
+    <section id="tab-eval" class="tab-pane">
+      <div class="kpi-strip">
+        <div class="kpi-box">
+          <span class="k">Chia phân tầng 70/15/15 (Chống rò rỉ)</span>
+          <span class="v">{{ summary.n_train }} Train • {{ summary.n_val }} Val • {{ summary.n_test }} Test</span>
+        </div>
+        <div class="kpi-box">
+          <span class="k">Early Stopping (Best Checkpoint)</span>
+          <span class="v" id="lbl_best_ep">Epoch {{ summary.best_epoch }} / {{ summary.epochs_ran }}</span>
+        </div>
+        <div class="kpi-box">
+          <span class="k">Gradient Checking (Đạo hàm số)</span>
+          <span class="v ok" id="lbl_grad">{{ summary.grad_check.max_error }} (ĐẠT)</span>
+        </div>
+      </div>
+
+      <!-- BẢNG SO SÁNH BASELINE -->
+      <div class="card">
+        <div class="card-head">
+          <h2>So sánh Mô hình Đề xuất với các Baseline tự cài đặt (Tập Test {{ summary.n_test }} mẫu, θ = 0.50)</h2>
+        </div>
+        <div class="table-wrap">
+          <table class="tbl">
+            <thead>
+              <tr><th>Mô hình (100% NumPy thuần)</th><th>Số tham số</th><th>Accuracy</th><th>Precision</th><th>Recall</th><th>F1-Score</th><th>FP (Duyệt nhầm)</th></tr>
+            </thead>
+            <tbody id="cmp_tbody">
+              {% for r in summary.comparison %}
+              <tr class="{% if r.highlight %}row-hi{% endif %}">
+                <td style="text-align:left;">{{ r.name }}</td>
+                <td>{{ r.params }}</td>
+                <td>{{ r.accuracy }}%</td>
+                <td>{{ r.precision }}%</td>
+                <td>{{ r.recall }}%</td>
+                <td>{{ r.f1 }}%</td>
+                <td><strong>{{ r.FP }}</strong></td>
+              </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- BIỂU ĐỒ LOSS + MA TRẬN NHẦM LẪN & NGƯỠNG -->
+      <div class="grid-2">
+        <div class="card">
+          <div class="card-head"><h2>Đường cong học tập (Train vs Validation Loss)</h2></div>
+          <canvas id="lossCanvas" width="460" height="240"></canvas>
+          <div class="retrain-row">
+            <div class="field"><label>Tốc độ học (lr)</label><input type="number" id="rt_lr" step="0.005" value="{{ summary.lr }}" /></div>
+            <div class="field"><label>Max Epochs</label><input type="number" id="rt_ep" step="20" value="{{ summary.epochs }}" /></div>
+            <button type="button" class="btn" id="btn_retrain" onclick="retrainModel()">Huấn luyện lại</button>
+          </div>
+          <div id="rt_status" class="muted" style="margin-top:8px;"></div>
+        </div>
+
+        <div class="card">
+          <div class="card-head"><h2>Ma trận nhầm lẫn &amp; Điều chỉnh Ngưỡng θ</h2></div>
+          <div class="field" style="margin-bottom:14px;">
+            <label>Ngưỡng an toàn θ: <strong id="lbl_thr" style="color:#0284c7;">0.50</strong> <span class="muted">(Tăng ngưỡng giúp giảm ca nước bẩn duyệt nhầm FP)</span></label>
+            <input type="range" id="f_thr" min="0.25" max="0.80" step="0.05" value="0.50" oninput="onThresholdChange()" />
+          </div>
+          <div class="cm-grid">
+            <div class="cm tn"><strong id="cm_tn">--</strong>TN (Đúng không đạt)</div>
+            <div class="cm fp"><strong id="cm_fp">--</strong>FP (Bẩn duyệt nhầm)</div>
+            <div class="cm fn"><strong id="cm_fn">--</strong>FN (Sạch bị loại)</div>
+            <div class="cm tp"><strong id="cm_tp">--</strong>TP (Đúng đạt chuẩn)</div>
+          </div>
+          <div class="mini-kpis">
+            <div><span>Accuracy</span><strong id="k_acc">--</strong></div>
+            <div><span>Precision</span><strong id="k_prec" style="color:#0284c7;">--</strong></div>
+            <div><span>Recall</span><strong id="k_rec">--</strong></div>
+            <div><span>F1-Score</span><strong id="k_f1" style="color:#059669;">--</strong></div>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    window.INITIAL_SAMPLES = {{ samples | tojson }};
+    window.INITIAL_LOSS = {
+      train: {{ summary.train_losses | tojson }},
+      val: {{ summary.val_losses | tojson }},
+      bestEpoch: {{ summary.best_epoch }}
+    };
+  </script>
+  <script src="/static/main.js"></script>
+</body>
+</html>
