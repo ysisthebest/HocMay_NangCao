@@ -11,11 +11,12 @@
     <div class="wrap topbar-inner">
       <div>
         <h1>Sàng lọc Nguy cơ Bệnh Tim — Mạng MLP</h1>
-        <p>Kiến trúc 13 → 16 → 8 → 1 (369 tham số) • Cài đặt 100% bằng NumPy thuần</p>
+        <p>Kiến trúc 13 → 16 → 8 → 1 (369 tham số)</p>
       </div>
       <nav class="tabs">
         <button class="tab-btn active" onclick="switchTab('tab-screen', this)">1. Sàng lọc bệnh nhân</button>
         <button class="tab-btn" onclick="switchTab('tab-eval', this)">2. Đánh giá mô hình</button>
+        <button class="tab-btn" onclick="switchTab('tab-eda', this)">3. Khám phá dữ liệu (EDA)</button>
       </nav>
     </div>
   </header>
@@ -75,9 +76,16 @@
           </div>
         </div>
         <div class="bar-track"><div id="gauge_fill" class="bar-fill"></div></div>
-        <div class="warn-wrap">
-          <div class="warn-label">Dấu hiệu lâm sàng nổi bật:</div>
-          <ul id="warn_list" class="warn-list"></ul>
+        <div class="res-explain-grid">
+          <div class="warn-wrap">
+            <div class="warn-label">Dấu hiệu lâm sàng nổi bật:</div>
+            <ul id="warn_list" class="warn-list"></ul>
+          </div>
+          <div class="xai-wrap">
+            <div class="warn-label">Giải thích mạng MLP (Gradient × Input — Top 8 yếu tố):</div>
+            <canvas id="xaiCanvas" width="520" height="205"></canvas>
+            <div class="xai-legend"><span style="color:#dc2626;">■ Đỏ: đẩy nguy cơ tăng</span> • <span style="color:#059669;">■ Xanh: kéo nguy cơ giảm</span></div>
+          </div>
         </div>
       </div>
 
@@ -123,7 +131,7 @@
         <div class="table-wrap">
           <table class="tbl">
             <thead>
-              <tr><th>Mô hình (100% NumPy thuần)</th><th>Số tham số</th><th>Accuracy</th><th>Precision</th><th>Recall</th><th>F1-Score</th><th>FN (Bỏ sót)</th></tr>
+              <tr><th>Mô hình</th><th>Tham số</th><th>Accuracy</th><th>Precision</th><th>Recall</th><th>F1-Score</th><th>ROC-AUC</th><th>FN</th></tr>
             </thead>
             <tbody id="cmp_tbody">
               {% for r in summary.comparison %}
@@ -134,6 +142,7 @@
                 <td>{{ r.precision }}%</td>
                 <td>{{ r.recall }}%</td>
                 <td>{{ r.f1 }}%</td>
+                <td><strong>{{ r.auc }}%</strong></td>
                 <td><strong>{{ r.FN }}</strong></td>
               </tr>
               {% endfor %}
@@ -148,6 +157,13 @@
           <div class="card-head"><h2>Đường cong học tập (Train vs Validation Loss)</h2></div>
           <canvas id="lossCanvas" width="460" height="240"></canvas>
           <div class="retrain-row">
+            <div class="field">
+              <label>Optimizer</label>
+              <select id="rt_opt" onchange="onOptimizerChange()">
+                <option value="sgd" {% if summary.optimizer == 'sgd' %}selected{% endif %}>Mini-batch SGD</option>
+                <option value="adam" {% if summary.optimizer == 'adam' %}selected{% endif %}>Adam</option>
+              </select>
+            </div>
             <div class="field"><label>Tốc độ học (lr)</label><input type="number" id="rt_lr" step="0.005" value="{{ summary.lr }}" /></div>
             <div class="field"><label>Max Epochs</label><input type="number" id="rt_ep" step="20" value="{{ summary.epochs }}" /></div>
             <button type="button" class="btn" id="btn_retrain" onclick="retrainModel()">Huấn luyện lại</button>
@@ -175,6 +191,142 @@
           </div>
         </div>
       </div>
+
+      <!-- ĐƯỜNG CONG ROC-AUC + KIỂM CHỨNG CHÉO 5-FOLD CROSS-VALIDATION -->
+      <div class="grid-2">
+        <div class="card">
+          <div class="card-head">
+            <h2>Đường cong ROC &amp; Diện tích AUC (Tập Test)</h2>
+            <span class="muted">Đánh giá không phụ thuộc ngưỡng θ</span>
+          </div>
+          <canvas id="rocCanvas" width="460" height="250"></canvas>
+        </div>
+
+        <div class="card">
+          <div class="card-head">
+            <h2>Kiểm chứng chéo Stratified 5-Fold CV</h2>
+            <button type="button" class="btn" id="btn_kfold" onclick="runKFold()">Chạy 5-Fold CV</button>
+          </div>
+          <div id="kfold_status" class="muted" style="margin-bottom:10px;">Bấm "Chạy 5-Fold CV" để kiểm chứng ổn định trên toàn bộ 297 mẫu (Trung bình ± Độ lệch chuẩn).</div>
+          <div class="table-wrap">
+            <table class="tbl" id="kfold_tbl" style="display:none;">
+              <thead>
+                <tr><th>Mô hình (5-Fold CV)</th><th>Accuracy</th><th>F1-Score</th><th>ROC-AUC</th></tr>
+              </thead>
+              <tbody id="kfold_tbody"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== TAB 3: KHÁM PHÁ & TRỰC QUAN HÓA DỮ LIỆU (EDA) ==================== -->
+    <section id="tab-eda" class="tab-pane">
+      <div class="kpi-strip kpi-4">
+        <div class="kpi-box">
+          <span class="k">Tổng mẫu sạch (UCI Cleveland)</span>
+          <span class="v">{{ eda.n_total }} hồ sơ (lọc 6 ca khuyết)</span>
+        </div>
+        <div class="kpi-box">
+          <span class="k">Số đặc trưng lâm sàng</span>
+          <span class="v">{{ eda.n_features }} chỉ số đầu vào</span>
+        </div>
+        <div class="kpi-box">
+          <span class="k">Nhóm Khỏe mạnh (Nhãn 0)</span>
+          <span class="v ok">{{ eda.n_class_0 }} ca ({{ eda.pct_class_0 }}%)</span>
+        </div>
+        <div class="kpi-box">
+          <span class="k">Nhóm Có bệnh tim (Nhãn 1)</span>
+          <span class="v danger">{{ eda.n_class_1 }} ca ({{ eda.pct_class_1 }}%)</span>
+        </div>
+      </div>
+
+      <div class="grid-2">
+        <div class="card">
+          <div class="card-head">
+            <h2>Tỷ lệ phân bố lớp nhãn (0 vs 1)</h2>
+            <span class="muted">Cân bằng tốt (53.9% / 46.1%)</span>
+          </div>
+          <canvas id="classCanvas" width="460" height="250"></canvas>
+        </div>
+
+        <div class="card">
+          <div class="card-head">
+            <h2>Hệ số tương quan Pearson (r) với bệnh tim</h2>
+            <span class="muted">Đỏ: tăng nguy cơ • Xanh: tương quan nghịch</span>
+          </div>
+          <canvas id="corrCanvas" width="460" height="250"></canvas>
+        </div>
+      </div>
+
+      <div class="grid-2">
+        <div class="card">
+          <div class="card-head">
+            <h2>Phân bố từng đặc trưng (Khỏe vs Bệnh)</h2>
+            <select id="eda_dist_select" class="mini-select" onchange="drawDistChart()">
+              {% for s in eda.feature_stats %}
+              <option value="{{ s.code }}" {% if s.code == 'thalach' %}selected{% endif %}>{{ s.code }} — {{ s.label }}</option>
+              {% endfor %}
+            </select>
+          </div>
+          <canvas id="distCanvas" width="460" height="250"></canvas>
+          <div id="eda_dist_note" class="eda-note"></div>
+        </div>
+
+        <div class="card">
+          <div class="card-head">
+            <h2>Tương quan 2 chiều (Minh họa tính phi tuyến)</h2>
+            <div class="row-gap">
+              <select id="eda_x_select" class="mini-select" onchange="drawScatterChart()">
+                {% for s in eda.feature_stats %}
+                <option value="{{ s.code }}" {% if s.code == 'thalach' %}selected{% endif %}>X: {{ s.code }}</option>
+                {% endfor %}
+              </select>
+              <select id="eda_y_select" class="mini-select" onchange="drawScatterChart()">
+                {% for s in eda.feature_stats %}
+                <option value="{{ s.code }}" {% if s.code == 'oldpeak' %}selected{% endif %}>Y: {{ s.code }}</option>
+                {% endfor %}
+              </select>
+            </div>
+          </div>
+          <canvas id="scatterCanvas" width="460" height="250"></canvas>
+          <div class="eda-note">Hai nhóm xanh (khỏe) và đỏ (bệnh) đan xen nhau — không thể tách phẳng bằng 1 đường thẳng, giải thích vì sao cần mạng MLP nhiều lớp ẩn.</div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-head">
+          <h2>Bảng thống kê mô tả 13 đặc trưng lâm sàng (297 hồ sơ)</h2>
+          <span class="muted">So sánh trung bình giữa nhóm Khỏe mạnh (0) và Có bệnh tim (1)</span>
+        </div>
+        <div class="table-wrap">
+          <table class="tbl">
+            <thead>
+              <tr>
+                <th>Thuộc tính</th><th>Tên tiếng Việt</th><th>Đơn vị</th>
+                <th>Min</th><th>Max</th><th>TB chung</th><th>Độ lệch chuẩn</th>
+                <th>TB Khỏe (0)</th><th>TB Bệnh (1)</th><th>Pearson r</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for s in eda.feature_stats %}
+              <tr>
+                <td><strong>{{ s.code }}</strong></td>
+                <td style="text-align:left;">{{ s.label }}</td>
+                <td>{{ s.unit }}</td>
+                <td>{{ s.min }}</td>
+                <td>{{ s.max }}</td>
+                <td>{{ s.mean }}</td>
+                <td>{{ s.std }}</td>
+                <td style="color:#047857; font-weight:600;">{{ s.mean_0 }}</td>
+                <td style="color:#b91c1c; font-weight:600;">{{ s.mean_1 }}</td>
+                <td><strong style="color:{{ '#dc2626' if s.corr >= 0 else '#2563eb' }};">{{ '+' if s.corr > 0 else '' }}{{ s.corr }}</strong></td>
+              </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      </div>
     </section>
   </main>
 
@@ -185,6 +337,8 @@
       val: {{ summary.val_losses | tojson }},
       bestEpoch: {{ summary.best_epoch }}
     };
+    window.INITIAL_ROC = {{ summary.roc_curves | tojson }};
+    window.EDA_DATA = {{ eda | tojson }};
   </script>
   <script src="/static/main.js"></script>
 </body>

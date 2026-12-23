@@ -6,9 +6,11 @@ Chạy bằng lệnh: python app.py  ->  Mở trình duyệt tại http://127.0.
 from flask import Flask, jsonify, render_template, request, send_file
 from core.mlp_model import (
     SAMPLE_CSV_PATH,
+    chay_kfold_cv,
     doc_danh_sach_benh_an,
     du_doan_1_nguoi,
     huan_luyen_mo_hinh,
+    phan_tich_du_lieu_eda,
     sang_loc_hang_loat,
     tinh_chi_so_danh_gia,
 )
@@ -18,6 +20,7 @@ app = Flask(__name__)
 # Huấn luyện mô hình MLP mặc định ngay khi khởi động (< 0.3 giây)
 MODEL = huan_luyen_mo_hinh(lr=0.02, epochs=180, batch_size=24, l2=0.005, patience=35, seed=42)
 DEFAULT_PATIENTS = doc_danh_sach_benh_an()
+EDA_DATA = phan_tich_du_lieu_eda()
 
 
 def _tom_tat_mo_hinh(threshold=0.5):
@@ -28,19 +31,26 @@ def _tom_tat_mo_hinh(threshold=0.5):
         "n_test": MODEL["n_test"],
         "lr": MODEL["lr"],
         "epochs": MODEL["epochs"],
+        "optimizer": MODEL["optimizer"],
         "best_epoch": MODEL["best_epoch"],
         "epochs_ran": MODEL["epochs_ran"],
         "train_losses": MODEL["train_losses"],
         "val_losses": MODEL["val_losses"],
         "grad_check": MODEL["grad_check"],
         "comparison": MODEL["comparison"],
+        "roc_curves": MODEL["roc_curves"],
         "metrics": tinh_chi_so_danh_gia(MODEL["y_test"], MODEL["P_test"], threshold=threshold),
     }
 
 
 @app.route("/")
 def index():
-    return render_template("index.html", patients=DEFAULT_PATIENTS, summary=_tom_tat_mo_hinh(0.5))
+    return render_template("index.html", patients=DEFAULT_PATIENTS, summary=_tom_tat_mo_hinh(0.5), eda=EDA_DATA)
+
+
+@app.route("/api/eda")
+def api_eda():
+    return jsonify(EDA_DATA)
 
 
 @app.route("/download_sample")
@@ -84,12 +94,20 @@ def api_predict_csv():
 def api_retrain():
     global MODEL
     payload = request.get_json(force=True)
-    lr = max(0.001, min(0.5, float(payload.get("lr", 0.02))))
+    lr = max(0.0005, min(0.5, float(payload.get("lr", 0.02))))
     epochs = max(20, min(300, int(payload.get("epochs", 180))))
+    optimizer = str(payload.get("optimizer", "sgd")).lower()
     threshold = float(payload.get("threshold", 0.5))
 
-    MODEL = huan_luyen_mo_hinh(lr=lr, epochs=epochs, batch_size=24, l2=0.005, patience=35, seed=42)
+    MODEL = huan_luyen_mo_hinh(
+        lr=lr, epochs=epochs, batch_size=24, l2=0.005, patience=35, optimizer=optimizer, seed=42
+    )
     return jsonify(_tom_tat_mo_hinh(threshold=threshold))
+
+
+@app.route("/api/kfold", methods=["POST"])
+def api_kfold():
+    return jsonify(chay_kfold_cv(k=5, seed=42))
 
 
 if __name__ == "__main__":
