@@ -1,0 +1,7 @@
+__pycache__/
+*.pyc
+~$*.docx
+data/lich_su_kham.db
+data/lich_su_kham.db-wal
+data/lich_su_kham.db-shm
+data/artifacts/
