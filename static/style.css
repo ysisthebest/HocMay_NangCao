@@ -549,9 +549,12 @@ canvas {
 }
 .param-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(165px, 1fr));
+  grid-template-columns: repeat(5, 1fr);
   gap: 8px;
   margin-bottom: 14px;
+}
+@media (max-width: 720px) {
+  .param-grid { grid-template-columns: repeat(2, 1fr); }
 }
 .param-cell {
   padding: 7px 10px;

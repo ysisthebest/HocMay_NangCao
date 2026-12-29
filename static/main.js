@@ -688,40 +688,48 @@ function printScreeningSheet() {
   window.print();
 }
 
-/* Biểu đồ yếu tố ảnh hưởng: rộng toàn khung, chữ >= 13px (C1) */
+/* Biểu đồ yếu tố ảnh hưởng: bỏ mũi tên 2 trục, tự co giãn để không bao giờ đè chữ */
 function drawXaiChart(items) {
   const c = document.getElementById("xaiCanvas");
   if (!c || !items.length) return;
   const { ctx, W, H } = setupHiDpi(c, 720, 290);
 
   const top = items.slice(0, 7);
-  const pL = 255, pR = 68, pT = 16, pB = 22;
+  const pL = 235, pR = 56, pT = 14, pB = 14;
   const rowH = (H - pT - pB) / top.length;
   const maxAbs = Math.max(0.25, ...top.map((it) => Math.abs(it.score)));
-  const zeroX = pL + (W - pL - pR) * 0.44;
-  const halfW = (W - pL - pR) * 0.46;
+  const zeroX = pL + (W - pL - pR) * 0.45;
+  const maxLeftW = Math.max(40, zeroX - pL - 56);
+  const maxRightW = Math.max(40, W - pR - zeroX - 56);
+
+  ctx.strokeStyle = "#9ca3af";
+  ctx.lineWidth = 1.2;
+  ctx.beginPath();
+  ctx.moveTo(zeroX, pT);
+  ctx.lineTo(zeroX, H - pB);
+  ctx.stroke();
 
   top.forEach((it, idx) => {
     const y = pT + idx * rowH + 6;
     const bh = Math.max(16, rowH - 12);
-    const bw = (Math.abs(it.score) / maxAbs) * halfW;
+    const ratio = Math.abs(it.score) / maxAbs;
+    const bw = ratio * (it.score >= 0 ? maxRightW : maxLeftW);
     const x = it.score >= 0 ? zeroX : zeroX - bw;
 
     ctx.fillStyle = it.score >= 0 ? "#b91c1c" : "#166534";
     ctx.fillRect(x, y, bw, bh);
 
-    ctx.fillStyle = "#111827"; ctx.font = "13.5px Segoe UI, Arial"; ctx.textAlign = "right";
+    ctx.fillStyle = "#111827"; ctx.font = "13px Segoe UI, Arial"; ctx.textAlign = "right";
     const valStr = Number.isInteger(it.raw_val) ? String(it.raw_val) : fmtDec(it.raw_val, 1);
-    ctx.fillText(`${it.label} (${valStr})`, pL - 12, y + bh - 4);
+    ctx.fillText(`${it.label} (${valStr})`, pL - 10, y + bh - 4);
 
     ctx.fillStyle = it.score >= 0 ? "#b91c1c" : "#166534";
-    ctx.font = "bold 13px Segoe UI, Arial";
+    ctx.font = "bold 12.5px Segoe UI, Arial";
     const scoreStr = (it.score >= 0 ? "+" : "") + fmtDec(it.score, 2);
     if (it.score >= 0) { ctx.textAlign = "left"; ctx.fillText(scoreStr, zeroX + bw + 6, y + bh - 4); }
     else { ctx.textAlign = "right"; ctx.fillText(scoreStr, zeroX - bw - 6, y + bh - 4); }
   });
   ctx.textAlign = "left";
-  drawAxesWithArrows(ctx, pL, pR, pT, pB, W, H, { yAxisX: zeroX });
 }
 
 function updateMetrics(m) {
