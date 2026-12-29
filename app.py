@@ -20,9 +20,11 @@ from core.mlp_model import (
 )
 from core.model_artifact import SCHEMA_VERSION, load_model_artifact, save_model_artifact
 from core.patient_store import (
-    NOTE_TEMPLATES, VALID_STATUSES, add_screening_record, bulk_import_patients,
-    delete_patient, get_patient, get_patient_history, init_db, kiem_tra_canh_bao_tuoi,
-    list_patients, phan_tang_nguy_co, phan_tich_khuyen_nghi, update_patient_clinical, upsert_patient,
+    ESC_LEVELS, ICD10_OPTIONS, NOTE_TEMPLATES, VALID_STATUSES,
+    add_screening_record, add_vitals_record, bulk_import_patients, delete_patient,
+    get_clinical_record, get_patient, get_patient_history, get_vitals_history,
+    init_db, kiem_tra_canh_bao_tuoi, list_patients, phan_tang_nguy_co,
+    phan_tich_khuyen_nghi, save_clinical_record, update_patient_clinical, upsert_patient,
 )
 
 app = Flask(__name__)
@@ -205,8 +207,17 @@ def index():
     scored.sort(key=lambda r: r["prob"], reverse=True)
     return render_template(
         "index.html", patients=scored, summary=_tom_tat_mo_hinh(0.5),
-        eda=EDA_DATA, kfold=KFOLD_DATA, statuses=VALID_STATUSES, note_templates=NOTE_TEMPLATES,
+        eda=EDA_DATA, kfold=KFOLD_DATA, statuses=VALID_STATUSES,
+        note_templates=NOTE_TEMPLATES, icd10_options=ICD10_OPTIONS, esc_levels=ESC_LEVELS,
     )
+
+
+@app.route("/logo.png")
+def serve_logo():
+    logo_path = os.path.join(BASE_DIR, "data", "logo.png")
+    if os.path.exists(logo_path):
+        return send_file(logo_path, mimetype="image/png")
+    return ("", 404)
 
 
 @app.route("/download_sample")
@@ -270,7 +281,52 @@ def api_update_clinical(patient_id):
 
 @app.route("/api/patients/<patient_id>/history", methods=["GET"])
 def api_patient_history(patient_id):
-    return jsonify({"ok": True, "history": get_patient_history(patient_id)})
+    return jsonify({
+        "ok": True,
+        "history": get_patient_history(patient_id),
+        "vitals": get_vitals_history(patient_id),
+        "clinical_record": get_clinical_record(patient_id),
+    })
+
+
+@app.route("/api/patients/<patient_id>/vitals", methods=["POST"])
+def api_add_vitals(patient_id):
+    if not get_patient(patient_id):
+        return jsonify({"ok": False, "error": f"Không tìm thấy hồ sơ '{patient_id}'."}), 404
+    payload = request.get_json(silent=True)
+    if not isinstance(payload, dict):
+        return jsonify({"ok": False, "error": "Payload JSON không hợp lệ."}), 400
+    try:
+        ap_hi = _doc_so(payload.get("ap_hi"), "ap_hi", 70, 260)
+        ap_lo = _doc_so(payload.get("ap_lo"), "ap_lo", 40, 170)
+        if ap_hi <= ap_lo:
+            raise ValueError("Huyết áp tâm thu phải lớn hơn huyết áp tâm trương.")
+        weight = _doc_so(payload.get("weight"), "weight", 30, 200)
+        height = _doc_so(payload.get("height"), "height", 120, 220)
+        opt = lambda k, lo, hi: None if payload.get(k) in (None, "") else _doc_so(payload.get(k), k, lo, hi)
+        clean = {
+            "ap_hi": ap_hi, "ap_lo": ap_lo, "weight": weight, "height": height,
+            "heart_rate": opt("heart_rate", 30, 220),
+            "temp": opt("temp", 34.0, 42.5),
+            "spo2": opt("spo2", 50, 100),
+            "resp_rate": opt("resp_rate", 6, 60),
+            "waist": opt("waist", 40, 200),
+        }
+    except ValueError as exc:
+        return jsonify({"ok": False, "error": str(exc)}), 400
+    vitals = add_vitals_record(patient_id, clean)
+    return jsonify({"ok": True, "vitals": vitals})
+
+
+@app.route("/api/patients/<patient_id>/record", methods=["POST"])
+def api_save_clinical_record(patient_id):
+    if not get_patient(patient_id):
+        return jsonify({"ok": False, "error": f"Không tìm thấy hồ sơ '{patient_id}'."}), 404
+    payload = request.get_json(silent=True)
+    if not isinstance(payload, dict):
+        return jsonify({"ok": False, "error": "Payload JSON không hợp lệ."}), 400
+    rec = save_clinical_record(patient_id, payload)
+    return jsonify({"ok": True, "clinical_record": rec})
 
 
 @app.route("/api/predict", methods=["POST"])

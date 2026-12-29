@@ -41,11 +41,22 @@ button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-
 .sidebar {
   width: 240px;
   flex-shrink: 0;
+  position: sticky;
+  top: 0;
+  height: 100vh;
+  overflow-y: auto;
   background: linear-gradient(180deg, #0f172a 0%, #162447 55%, #1b365d 100%);
   color: #e2e8f0;
   border-right: 1px solid #1e293b;
   display: flex;
   flex-direction: column;
+}
+.brand-logo {
+  width: 30px;
+  height: 30px;
+  object-fit: contain;
+  border-radius: 5px;
+  flex-shrink: 0;
 }
 .sidebar-brand {
   height: 58px;
@@ -190,7 +201,7 @@ button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-
 /* Lưới 2 cột */
 .screen-grid {
   display: grid;
-  grid-template-columns: 565px 1fr;
+  grid-template-columns: 645px 1fr;
   gap: 16px;
   align-items: start;
 }
@@ -299,8 +310,9 @@ button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-
 #patient_tbl td:nth-child(3),
 #patient_tbl td:nth-child(4),
 #patient_tbl td:nth-child(5),
-#patient_tbl td:nth-child(6) { white-space: nowrap; }
-#patient_tbl td:nth-child(2) { text-align: left; min-width: 132px; }
+#patient_tbl td:nth-child(6),
+#patient_tbl td:nth-child(7) { white-space: nowrap; }
+#patient_tbl td:nth-child(2) { text-align: left; min-width: 138px; }
 #patient_tbl tbody tr { cursor: pointer; }
 #patient_tbl tbody tr:hover { background: var(--surface-alt); }
 #patient_tbl tbody tr.selected { background: var(--accent-soft); }
@@ -439,6 +451,76 @@ canvas {
   color: var(--accent);
   font-size: 12px;
   font-weight: 600;
+}
+
+/* Sub-tabs cho màn Ghi chú và lịch sử */
+.sub-tabs {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-bottom: 14px;
+  border-bottom: 1px solid var(--border);
+  padding-bottom: 10px;
+}
+.sub-tab-btn {
+  height: 33px;
+  padding: 0 14px;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  background: #ffffff;
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 600;
+  transition: background-color 140ms ease, color 140ms ease, border-color 140ms ease;
+}
+.sub-tab-btn:hover { background: var(--surface-alt); color: var(--text); }
+.sub-tab-btn.active {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #ffffff;
+}
+.sub-pane { display: none; }
+.sub-pane.active { display: block; }
+
+/* Cảnh báo Red Flags khẩn cấp & Sinh tồn bất thường */
+.redflag-banner {
+  padding: 10px 14px;
+  margin-bottom: 12px;
+  border: 1px solid #dc2626;
+  border-left: 4px solid #b91c1c;
+  border-radius: 4px;
+  background: #fef2f2;
+  color: #991b1b;
+  font-size: 13px;
+  font-weight: 600;
+}
+.checkbox-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
+  gap: 8px;
+  margin-bottom: 10px;
+}
+.chk-item {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 7px 10px;
+  border: 1px solid var(--border-light);
+  border-radius: 3px;
+  background: var(--surface-alt);
+  font-size: 13px;
+  cursor: pointer;
+}
+.chk-item input[type="checkbox"] { accent-color: var(--danger); width: 15px; height: 15px; }
+.vital-alert-list { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
+.compare-summary {
+  padding: 9px 12px;
+  margin-bottom: 10px;
+  border: 1px solid var(--border-light);
+  border-left: 3px solid var(--accent);
+  border-radius: 3px;
+  background: var(--surface-alt);
+  font-size: 13px;
 }
 
 /* Modal */

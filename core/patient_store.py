@@ -1,4 +1,4 @@
-"""Lưu trữ hồ sơ bệnh nhân, ghi chú lâm sàng và lịch sử sàng lọc bằng SQLite nhẹ."""
+"""Lưu trữ hồ sơ bệnh nhân, sinh tồn (Vitals), khám lâm sàng, tái khám và lịch sử bằng SQLite."""
 
 import json
 import os
@@ -8,7 +8,7 @@ from datetime import datetime
 from core.mlp_model import BASE_DIR, RAW_INPUT_NAMES, doc_danh_sach_benh_an, tinh_dac_trung_day_du
 
 DB_PATH = os.path.join(BASE_DIR, "data", "lich_su_kham.db")
-VALID_STATUSES = ("Chờ khám", "Đã khám", "Tái khám")
+VALID_STATUSES = ("Chờ khám", "Đã khám", "Tái khám", "Hoàn tất hồ sơ")
 
 NOTE_TEMPLATES = [
     "Theo dõi huyết áp tại nhà sáng và tối trong 2 tuần.",
@@ -19,6 +19,20 @@ NOTE_TEMPLATES = [
     "Ưu tiên chuyển khám chuyên khoa tim mạch.",
     "Các chỉ số ổn định, hẹn tái khám sau 3 tháng.",
 ]
+
+ICD10_OPTIONS = [
+    "",
+    "I10 - Tăng huyết áp vô căn (nguyên phát)",
+    "I20 - Đau thắt ngực",
+    "I25 - Bệnh tim thiếu máu cục bộ mạn tính",
+    "I50 - Suy tim",
+    "E78 - Rối loạn chuyển hóa lipoprotein và tình trạng tăng lipid máu",
+    "E11 - Đái tháo đường không phụ thuộc insulin",
+    "R07 - Đau họng và đau ngực",
+    "Z13.6 - Khám sàng lọc đặc biệt về rối loạn tim mạch",
+]
+
+ESC_LEVELS = ("", "Thấp", "Trung bình", "Cao", "Rất cao")
 
 
 def _connect():
@@ -59,7 +73,44 @@ def init_db(seed_if_empty=True):
                 created_at TEXT NOT NULL
             )
         """)
+        conn.execute("""
+            CREATE TABLE IF NOT EXISTS vitals_history (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                patient_id TEXT NOT NULL,
+                ap_hi REAL NOT NULL,
+                ap_lo REAL NOT NULL,
+                heart_rate REAL,
+                temp REAL,
+                spo2 REAL,
+                resp_rate REAL,
+                weight REAL,
+                height REAL,
+                bmi REAL,
+                waist REAL,
+                recorded_at TEXT NOT NULL
+            )
+        """)
+        conn.execute("""
+            CREATE TABLE IF NOT EXISTS clinical_records (
+                patient_id TEXT PRIMARY KEY,
+                chief_complaint TEXT NOT NULL DEFAULT '',
+                hpi TEXT NOT NULL DEFAULT '',
+                medical_history TEXT NOT NULL DEFAULT '',
+                allergies TEXT NOT NULL DEFAULT '',
+                medications TEXT NOT NULL DEFAULT '',
+                surgeries TEXT NOT NULL DEFAULT '',
+                diet_note TEXT NOT NULL DEFAULT '',
+                icd_code TEXT NOT NULL DEFAULT '',
+                prelim_diagnosis TEXT NOT NULL DEFAULT '',
+                esc_risk TEXT NOT NULL DEFAULT '',
+                red_flags_json TEXT NOT NULL DEFAULT '[]',
+                followup_date TEXT NOT NULL DEFAULT '',
+                followup_note TEXT NOT NULL DEFAULT '',
+                updated_at TEXT NOT NULL
+            )
+        """)
         conn.execute("CREATE INDEX IF NOT EXISTS idx_history_patient ON screening_history(patient_id, id DESC)")
+        conn.execute("CREATE INDEX IF NOT EXISTS idx_vitals_patient ON vitals_history(patient_id, id DESC)")
         conn.commit()
 
         if seed_if_empty:
@@ -69,9 +120,18 @@ def init_db(seed_if_empty=True):
                 now = _now_iso()
                 for p in samples:
                     feats = {k: float(p["features"][k]) for k in RAW_INPUT_NAMES}
+                    pid = str(p["ma_bn"]).strip()
                     conn.execute(
                         "INSERT INTO patients (id, name, features_json, status, action_plan, note, created_at, updated_at) VALUES (?, ?, ?, 'Chờ khám', '', '', ?, ?)",
-                        (str(p["ma_bn"]).strip(), str(p["ho_ten"]).strip(), json.dumps(feats), now, now),
+                        (pid, str(p["ho_ten"]).strip(), json.dumps(feats), now, now),
+                    )
+                    full = tinh_dac_trung_day_du(feats)
+                    conn.execute(
+                        """
+                        INSERT INTO vitals_history (patient_id, ap_hi, ap_lo, heart_rate, temp, spo2, resp_rate, weight, height, bmi, waist, recorded_at)
+                        VALUES (?, ?, ?, 76, 36.7, 98, 16, ?, ?, ?, NULL, ?)
+                        """,
+                        (pid, feats["ap_hi"], feats["ap_lo"], feats["weight"], feats["height"], full["bmi"], now),
                     )
                 conn.commit()
 
@@ -152,6 +212,8 @@ def delete_patient(patient_id):
     pid = str(patient_id).strip()
     with _connect() as conn:
         conn.execute("DELETE FROM screening_history WHERE patient_id = ?", (pid,))
+        conn.execute("DELETE FROM vitals_history WHERE patient_id = ?", (pid,))
+        conn.execute("DELETE FROM clinical_records WHERE patient_id = ?", (pid,))
         cur = conn.execute("DELETE FROM patients WHERE id = ?", (pid,))
         conn.commit()
     return cur.rowcount > 0
@@ -172,13 +234,137 @@ def add_screening_record(patient_id, prob, label, risk_tier, threshold, model_ve
         conn.commit()
 
 
-def get_patient_history(patient_id, limit=12):
+def get_patient_history(patient_id, limit=15):
     with _connect() as conn:
         rows = conn.execute(
             "SELECT id, patient_id, prob, label, risk_tier, threshold, model_version, created_at FROM screening_history WHERE patient_id = ? ORDER BY id DESC LIMIT ?",
             (str(patient_id).strip(), int(limit)),
         ).fetchall()
     return [dict(r) for r in rows]
+
+
+# === Dấu hiệu sinh tồn (Vitals) ===
+def kiem_tra_canh_bao_sinh_ton(v):
+    alerts = []
+    if v.get("ap_hi", 0) >= 180 or v.get("ap_lo", 0) >= 120:
+        alerts.append(f"Cơn tăng huyết áp khẩn ({int(v['ap_hi'])}/{int(v['ap_lo'])} mmHg)")
+    elif v.get("ap_hi", 0) >= 140 or v.get("ap_lo", 0) >= 90:
+        alerts.append(f"Huyết áp cao ({int(v['ap_hi'])}/{int(v['ap_lo'])} mmHg)")
+    if v.get("spo2") is not None and v["spo2"] < 94:
+        alerts.append(f"SpO2 thấp ({v['spo2']}%)")
+    if v.get("heart_rate") is not None and (v["heart_rate"] < 50 or v["heart_rate"] > 110):
+        alerts.append(f"Nhịp tim bất thường ({int(v['heart_rate'])} lần/phút)")
+    if v.get("temp") is not None and v["temp"] >= 38.0:
+        alerts.append(f"Sốt ({v['temp']} °C)")
+    if v.get("resp_rate") is not None and (v["resp_rate"] < 12 or v["resp_rate"] > 22):
+        alerts.append(f"Nhịp thở bất thường ({int(v['resp_rate'])} lần/phút)")
+    return alerts
+
+
+def add_vitals_record(patient_id, data):
+    pid = str(patient_id).strip()
+    h = float(data["height"])
+    w = float(data["weight"])
+    bmi = round(w / ((h / 100.0) ** 2), 2)
+    now = _now_iso()
+    with _connect() as conn:
+        conn.execute(
+            """
+            INSERT INTO vitals_history (patient_id, ap_hi, ap_lo, heart_rate, temp, spo2, resp_rate, weight, height, bmi, waist, recorded_at)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            """,
+            (
+                pid, float(data["ap_hi"]), float(data["ap_lo"]),
+                data.get("heart_rate"), data.get("temp"), data.get("spo2"),
+                data.get("resp_rate"), w, h, bmi, data.get("waist"), now,
+            ),
+        )
+        conn.commit()
+    return get_vitals_history(pid)
+
+
+def get_vitals_history(patient_id, limit=20):
+    with _connect() as conn:
+        rows = conn.execute(
+            "SELECT * FROM vitals_history WHERE patient_id = ? ORDER BY id DESC LIMIT ?",
+            (str(patient_id).strip(), int(limit)),
+        ).fetchall()
+    out = []
+    for r in rows:
+        d = dict(r)
+        d["alerts"] = kiem_tra_canh_bao_sinh_ton(d)
+        out.append(d)
+    return out
+
+
+# === Hồ sơ khám lâm sàng, tiền sử, ICD-10, ESC/AHA, Red flags, Tái khám ===
+def get_clinical_record(patient_id):
+    pid = str(patient_id).strip()
+    with _connect() as conn:
+        row = conn.execute("SELECT * FROM clinical_records WHERE patient_id = ?", (pid,)).fetchone()
+    if not row:
+        return {
+            "patient_id": pid, "chief_complaint": "", "hpi": "", "medical_history": "",
+            "allergies": "", "medications": "", "surgeries": "", "diet_note": "",
+            "icd_code": "", "prelim_diagnosis": "", "esc_risk": "",
+            "red_flags": [], "followup_date": "", "followup_note": "", "updated_at": "",
+        }
+    d = dict(row)
+    try:
+        d["red_flags"] = json.loads(d.pop("red_flags_json", "[]"))
+    except Exception:
+        d["red_flags"] = []
+    return d
+
+
+def save_clinical_record(patient_id, payload):
+    pid = str(patient_id).strip()
+    now = _now_iso()
+    red_flags = payload.get("red_flags") or []
+    if not isinstance(red_flags, list):
+        red_flags = []
+    red_flags = [str(x).strip()[:120] for x in red_flags if str(x).strip()]
+    esc_risk = str(payload.get("esc_risk", "")).strip()
+    if esc_risk not in ESC_LEVELS:
+        esc_risk = ""
+
+    vals = (
+        pid,
+        str(payload.get("chief_complaint", "")).strip()[:400],
+        str(payload.get("hpi", "")).strip()[:800],
+        str(payload.get("medical_history", "")).strip()[:600],
+        str(payload.get("allergies", "")).strip()[:400],
+        str(payload.get("medications", "")).strip()[:600],
+        str(payload.get("surgeries", "")).strip()[:400],
+        str(payload.get("diet_note", "")).strip()[:300],
+        str(payload.get("icd_code", "")).strip()[:160],
+        str(payload.get("prelim_diagnosis", "")).strip()[:500],
+        esc_risk,
+        json.dumps(red_flags, ensure_ascii=False),
+        str(payload.get("followup_date", "")).strip()[:20],
+        str(payload.get("followup_note", "")).strip()[:400],
+        now,
+    )
+    with _connect() as conn:
+        conn.execute(
+            """
+            INSERT INTO clinical_records (
+                patient_id, chief_complaint, hpi, medical_history, allergies, medications, surgeries,
+                diet_note, icd_code, prelim_diagnosis, esc_risk, red_flags_json, followup_date, followup_note, updated_at
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            ON CONFLICT(patient_id) DO UPDATE SET
+                chief_complaint=excluded.chief_complaint, hpi=excluded.hpi,
+                medical_history=excluded.medical_history, allergies=excluded.allergies,
+                medications=excluded.medications, surgeries=excluded.surgeries,
+                diet_note=excluded.diet_note, icd_code=excluded.icd_code,
+                prelim_diagnosis=excluded.prelim_diagnosis, esc_risk=excluded.esc_risk,
+                red_flags_json=excluded.red_flags_json, followup_date=excluded.followup_date,
+                followup_note=excluded.followup_note, updated_at=excluded.updated_at
+            """,
+            vals,
+        )
+        conn.commit()
+    return get_clinical_record(pid)
 
 
 def phan_tang_nguy_co(prob_pct, threshold):

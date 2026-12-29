@@ -14,6 +14,8 @@ let valBestThreshold = summaryInit.valBestThreshold || 0.45;
 let costBestThreshold = null;
 let costCurveData = null;
 let currentPred = null;
+let currentVitals = [];
+let currentClinicalRecord = null;
 let whatIfTimer = null;
 let toastTimer = null;
 
@@ -121,7 +123,7 @@ function switchTab(tabId) {
   const titles = {
     "tab-screen": "Sàng lọc",
     "tab-whatif": "Thử thay đổi chỉ số",
-    "tab-history": "Ghi chú và lịch sử",
+    "tab-history": "Hồ sơ khám",
     "tab-eval": "Đánh giá mô hình",
     "tab-eda": "Dữ liệu huấn luyện",
   };
@@ -129,12 +131,22 @@ function switchTab(tabId) {
   if (h && titles[tabId]) h.textContent = titles[tabId];
 
   if (tabId === "tab-whatif") updateWhatIfView();
+  if (tabId === "tab-history") drawVitalsTrendChart(currentVitals);
   if (tabId === "tab-eval") {
     drawLossChart();
     drawRocChart();
     if (costCurveData) drawCostChart(costCurveData);
   }
   if (tabId === "tab-eda") drawAllEdaCharts();
+}
+
+function switchSubTab(subId, btn) {
+  document.querySelectorAll("#tab-history .sub-pane").forEach((p) => p.classList.remove("active"));
+  document.querySelectorAll("#tab-history .sub-tab-btn").forEach((b) => b.classList.remove("active"));
+  const pane = document.getElementById(subId);
+  if (pane) pane.classList.add("active");
+  if (btn) btn.classList.add("active");
+  if (subId === "sub-vitals") drawVitalsTrendChart(currentVitals);
 }
 
 function setTierFilter(tier, btn) {
@@ -156,16 +168,15 @@ function renderPatientTable() {
   });
 
   const nHigh = patientsList.filter((p) => p.risk_tier === "high").length;
-  const nMed = patientsList.filter((p) => p.risk_tier === "medium").length;
   const nWait = patientsList.filter((p) => (p.status || "Chờ khám") === "Chờ khám").length;
   const sumEl = document.getElementById("summary_line");
   if (sumEl) {
-    sumEl.textContent = `${fmtInt(patientsList.length)} hồ sơ, ${fmtInt(nHigh)} cần ưu tiên, ${fmtInt(nMed)} theo dõi, ${fmtInt(nWait)} chờ khám`;
+    sumEl.textContent = `${fmtInt(patientsList.length)} hồ sơ, ${fmtInt(nHigh)} cần ưu tiên, ${fmtInt(nWait)} chờ khám`;
   }
 
   const tbody = document.getElementById("csv_tbody");
   if (!filtered.length) {
-    tbody.innerHTML = `<tr><td colspan="6" class="muted">Không có hồ sơ phù hợp</td></tr>`;
+    tbody.innerHTML = `<tr><td colspan="7" class="muted">Không có hồ sơ phù hợp</td></tr>`;
     return;
   }
   tbody.innerHTML = filtered.map((r) => {
@@ -174,7 +185,8 @@ function renderPatientTable() {
       <tr class="${r.id === selectedId ? "selected" : ""}" onclick="selectPatient('${esc(r.id)}')">
         <td><strong>${esc(r.id)}</strong></td>
         <td>${esc(r.name)}</td>
-        <td>${Math.round(r.features.age_years)}, ${sexTxt}</td>
+        <td>${Math.round(r.features.age_years)}</td>
+        <td>${sexTxt}</td>
         <td><strong>${fmtDec(r.prob, 1)}%</strong></td>
         <td>${tierTag(r.risk_tier, r.risk_label)}</td>
         <td><span class="st-chip">${esc(r.status || "Chờ khám")}</span></td>
@@ -194,8 +206,19 @@ function fillFormFromPatient(p) {
   document.getElementById("current_patient_title").textContent = heading;
   const vb = document.getElementById("viewing_patient_banner");
   if (vb) vb.textContent = `Đang xem: ${p.name} (${p.id})`;
+  const hb = document.getElementById("hist_patient_banner");
+  if (hb) hb.textContent = `Đang xem hồ sơ: ${p.name} (${p.id}), ${Math.round(p.features.age_years)} tuổi, ${sexTxt}`;
   const wiP = document.getElementById("wi_patient_name");
   if (wiP) wiP.textContent = heading;
+
+  // Điền sẵn giá trị nền cho form sinh tồn
+  const setVal = (id, v) => { const el = document.getElementById(id); if (el) el.value = v; };
+  setVal("vt_ap_hi", Math.round(p.features.ap_hi));
+  setVal("vt_ap_lo", Math.round(p.features.ap_lo));
+  setVal("vt_weight", p.features.weight);
+  setVal("vt_height", Math.round(p.features.height));
+  setVal("vt_hr", ""); setVal("vt_temp", ""); setVal("vt_spo2", ""); setVal("vt_resp", ""); setVal("vt_waist", "");
+  updateVitalsBmiPreview();
 
   document.getElementById("cl_status").value = p.status || "Chờ khám";
   document.getElementById("cl_action").value = p.action_plan || "";
@@ -429,6 +452,7 @@ function drawWhatIfChart(baseP, simP, thrP) {
   ctx.fillStyle = "#b91c1c"; ctx.font = "12px Segoe UI, Arial"; ctx.textAlign = "center";
   ctx.fillText(`Ngưỡng ${fmtDec(thrP / 100, 2)}`, tx, 15);
   ctx.textAlign = "left";
+  drawAxesWithArrows(ctx, pL, pR, pT, pB, W, H);
 }
 
 /* Màn 3: Ghi chú và lịch sử */
@@ -452,11 +476,239 @@ async function saveClinicalInfo() {
   });
   const d = await res.json();
   if (!res.ok || !d.ok) { showToast(d.error || "Lưu ghi chú thất bại.", true); return; }
+
+  // Đồng bộ luôn lịch hẹn tái khám vào clinical_record
+  await saveClinicalRecord(true);
+
   const p = getSelectedPatient();
   if (p) { p.status = d.patient.status; p.action_plan = d.patient.action_plan; p.note = d.patient.note; }
   renderPatientTable();
-  document.getElementById("clinical_save_status").textContent = "Đã lưu ghi chú.";
-  showToast("Đã lưu ghi chú.");
+  document.getElementById("clinical_save_status").textContent = "Đã lưu ghi chú và lịch hẹn.";
+  showToast("Đã lưu ghi chú và lịch hẹn tái khám.");
+}
+
+function updateVitalsBmiPreview() {
+  const w = parseFloat(document.getElementById("vt_weight")?.value);
+  const h = parseFloat(document.getElementById("vt_height")?.value);
+  const el = document.getElementById("vt_bmi_preview");
+  if (!el) return;
+  if (Number.isFinite(w) && Number.isFinite(h) && h > 0) {
+    const bmi = w / Math.pow(h / 100, 2);
+    el.textContent = `BMI ước tính: ${fmtDec(bmi, 1)} kg/m²`;
+  } else {
+    el.textContent = "BMI: --";
+  }
+}
+
+async function saveVitalsRecord() {
+  if (!selectedId) return;
+  const valOrNull = (id) => {
+    const v = document.getElementById(id)?.value;
+    return v === undefined || String(v).trim() === "" ? null : parseFloat(v);
+  };
+  const payload = {
+    ap_hi: valOrNull("vt_ap_hi"),
+    ap_lo: valOrNull("vt_ap_lo"),
+    heart_rate: valOrNull("vt_hr"),
+    temp: valOrNull("vt_temp"),
+    spo2: valOrNull("vt_spo2"),
+    resp_rate: valOrNull("vt_resp"),
+    weight: valOrNull("vt_weight"),
+    height: valOrNull("vt_height"),
+    waist: valOrNull("vt_waist"),
+  };
+  const res = await fetch(`/api/patients/${encodeURIComponent(selectedId)}/vitals`, {
+    method: "POST", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(payload),
+  });
+  const d = await res.json();
+  if (!res.ok || !d.ok) { showToast(d.error || "Lưu chỉ số thất bại.", true); return; }
+  currentVitals = d.vitals || [];
+  renderVitalsSection(currentVitals);
+  showToast("Đã lưu chỉ số đo khám.");
+}
+
+function renderVitalsSection(rows) {
+  const alertBox = document.getElementById("vitals_alerts_box");
+  const tbody = document.getElementById("vitals_tbody");
+  if (alertBox) {
+    const latestAlerts = rows && rows.length ? (rows[0].alerts || []) : [];
+    if (latestAlerts.length) {
+      alertBox.innerHTML = latestAlerts.map((a) => `<span class="tag-hi">${esc(a)}</span>`).join("");
+    } else if (rows && rows.length) {
+      alertBox.innerHTML = `<span class="tag-ok">Các chỉ số đo lần gần nhất trong giới hạn ổn định</span>`;
+    } else {
+      alertBox.innerHTML = `<span class="muted">Chưa có lần đo nào</span>`;
+    }
+  }
+  if (tbody) {
+    if (!rows || !rows.length) {
+      tbody.innerHTML = `<tr><td colspan="9" class="muted">Chưa có lần đo nào</td></tr>`;
+    } else {
+      tbody.innerHTML = rows.map((r) => `
+        <tr>
+          <td>${esc(r.recorded_at)}</td>
+          <td><strong>${Math.round(r.ap_hi)}/${Math.round(r.ap_lo)}</strong></td>
+          <td>${r.heart_rate != null ? Math.round(r.heart_rate) : "--"}</td>
+          <td>${r.temp != null ? fmtDec(r.temp, 1) + "°C" : "--"}</td>
+          <td>${r.spo2 != null ? Math.round(r.spo2) + "%" : "--"}</td>
+          <td>${r.resp_rate != null ? Math.round(r.resp_rate) : "--"}</td>
+          <td>${r.bmi != null ? fmtDec(r.bmi, 1) : "--"}</td>
+          <td>${r.waist != null ? fmtDec(r.waist, 1) : "--"}</td>
+          <td>${(r.alerts && r.alerts.length) ? `<span class="tag-hi">${esc(r.alerts[0])}</span>` : `<span class="tag-ok">Ổn định</span>`}</td>
+        </tr>
+      `).join("");
+    }
+  }
+  drawVitalsTrendChart(rows || []);
+}
+
+function drawVitalsTrendChart(rows) {
+  const c = document.getElementById("vitalsTrendCanvas");
+  if (!c) return;
+  const { ctx, W, H } = setupHiDpi(c, 560, 245);
+  const pL = 58, pR = 18, pT = 28, pB = 42;
+  if (!rows || !rows.length) {
+    drawAxesWithArrows(ctx, pL, pR, pT, pB, W, H);
+    ctx.fillStyle = "#6b7280"; ctx.font = "13px Segoe UI, Arial"; ctx.textAlign = "center";
+    ctx.fillText("Chưa có lần đo nào để vẽ xu hướng", pL + (W - pL - pR) / 2, pT + (H - pT - pB) / 2);
+    return;
+  }
+  const ordered = [...rows].reverse();
+  const n = ordered.length;
+  const allVals = [];
+  ordered.forEach((r) => {
+    allVals.push(r.ap_hi, r.ap_lo);
+    if (r.heart_rate != null) allVals.push(r.heart_rate);
+  });
+  const minY = Math.max(30, Math.floor((Math.min(...allVals) - 10) / 10) * 10);
+  const maxY = Math.ceil((Math.max(...allVals) + 12) / 10) * 10;
+  const spanY = Math.max(20, maxY - minY);
+
+  const xOf = (i) => n === 1 ? pL + (W - pL - pR) / 2 : pL + (i / (n - 1)) * (W - pL - pR);
+  const yOf = (v) => H - pB - ((v - minY) / spanY) * (H - pT - pB);
+
+  ctx.strokeStyle = "#e5e7eb"; ctx.fillStyle = "#4b5563"; ctx.font = "11px Segoe UI, Arial";
+  for (let k = 0; k <= 4; k++) {
+    const val = minY + (k / 4) * spanY, y = yOf(val);
+    ctx.beginPath(); ctx.moveTo(pL, y); ctx.lineTo(W - pR, y); ctx.stroke();
+    ctx.textAlign = "right"; ctx.fillText(fmtDec(val, 0), pL - 6, y + 4);
+  }
+  ordered.forEach((r, i) => {
+    ctx.textAlign = "center";
+    ctx.fillText(`Lần ${i + 1}`, xOf(i), H - pB + 15);
+  });
+
+  const plotSeries = (getter, color) => {
+    ctx.strokeStyle = color; ctx.fillStyle = color; ctx.lineWidth = 2;
+    let started = false;
+    ctx.beginPath();
+    ordered.forEach((r, i) => {
+      const v = getter(r);
+      if (v == null) return;
+      const x = xOf(i), y = yOf(v);
+      if (!started) { ctx.moveTo(x, y); started = true; } else ctx.lineTo(x, y);
+    });
+    ctx.stroke();
+    ordered.forEach((r, i) => {
+      const v = getter(r);
+      if (v == null) return;
+      ctx.beginPath(); ctx.arc(xOf(i), yOf(v), 3.8, 0, Math.PI * 2); ctx.fill();
+    });
+  };
+
+  plotSeries((r) => r.ap_hi, "#b91c1c");
+  plotSeries((r) => r.ap_lo, "#1f3a5f");
+  plotSeries((r) => r.heart_rate, "#166534");
+
+  ctx.textAlign = "left"; ctx.font = "11.5px Segoe UI, Arial";
+  ctx.fillStyle = "#b91c1c"; ctx.fillText("● HA tâm thu", pL + 4, 15);
+  ctx.fillStyle = "#1f3a5f"; ctx.fillText("● HA tâm trương", pL + 98, 15);
+  ctx.fillStyle = "#166534"; ctx.fillText("● Nhịp tim", pL + 210, 15);
+  drawAxesWithArrows(ctx, pL, pR, pT, pB, W, H);
+  drawAxisLabels(ctx, W, H, pL, pR, pT, pB, "Các lần đo theo thời gian", "Giá trị (mmHg / nhịp)");
+}
+
+function getCheckedRedFlags() {
+  return Array.from(document.querySelectorAll("#redflag_checks input[type='checkbox']:checked")).map((cb) => cb.value);
+}
+
+function updateRedFlagBanner() {
+  const flags = getCheckedRedFlags();
+  const banner = document.getElementById("redflag_alert_banner");
+  if (!banner) return;
+  if (flags.length) {
+    banner.textContent = `CẢNH BÁO KHẨN CẤP (RED FLAGS): ${flags.join(", ")}. Cần xử trí cấp cứu hoặc chuyển chuyên khoa tim mạch ngay.`;
+    banner.classList.remove("hidden");
+  } else {
+    banner.textContent = "";
+    banner.classList.add("hidden");
+  }
+}
+
+function fillClinicalRecordForm(rec) {
+  currentClinicalRecord = rec || {};
+  const setV = (id, v) => { const el = document.getElementById(id); if (el) el.value = v || ""; };
+  setV("cr_chief", rec.chief_complaint);
+  setV("cr_hpi", rec.hpi);
+  setV("cr_history", rec.medical_history);
+  setV("cr_allergies", rec.allergies);
+  setV("cr_meds", rec.medications);
+  setV("cr_surgeries", rec.surgeries);
+  setV("cr_diet", rec.diet_note);
+  setV("cr_icd", rec.icd_code);
+  setV("cr_diag", rec.prelim_diagnosis);
+  setV("cr_esc", rec.esc_risk);
+  setV("cr_followup_date", rec.followup_date);
+  setV("cr_followup_note", rec.followup_note);
+
+  const rfSet = new Set(rec.red_flags || []);
+  document.querySelectorAll("#redflag_checks input[type='checkbox']").forEach((cb) => {
+    cb.checked = rfSet.has(cb.value);
+  });
+  updateRedFlagBanner();
+
+  const fb = document.getElementById("hist_followup_badge");
+  if (fb) {
+    fb.textContent = rec.followup_date ? `Lịch tái khám: ${rec.followup_date}` : "Chưa có lịch tái khám";
+  }
+  const st = document.getElementById("record_save_status");
+  if (st) st.textContent = "";
+}
+
+async function saveClinicalRecord(silent = false) {
+  if (!selectedId) return;
+  const getV = (id) => (document.getElementById(id)?.value || "").trim();
+  const payload = {
+    chief_complaint: getV("cr_chief"),
+    hpi: getV("cr_hpi"),
+    medical_history: getV("cr_history"),
+    allergies: getV("cr_allergies"),
+    medications: getV("cr_meds"),
+    surgeries: getV("cr_surgeries"),
+    diet_note: getV("cr_diet"),
+    icd_code: getV("cr_icd"),
+    prelim_diagnosis: getV("cr_diag"),
+    esc_risk: getV("cr_esc"),
+    red_flags: getCheckedRedFlags(),
+    followup_date: getV("cr_followup_date"),
+    followup_note: getV("cr_followup_note"),
+  };
+  const res = await fetch(`/api/patients/${encodeURIComponent(selectedId)}/record`, {
+    method: "POST", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(payload),
+  });
+  const d = await res.json();
+  if (!res.ok || !d.ok) {
+    if (!silent) showToast(d.error || "Lưu hồ sơ lâm sàng thất bại.", true);
+    return;
+  }
+  fillClinicalRecordForm(d.clinical_record);
+  if (!silent) {
+    const st = document.getElementById("record_save_status");
+    if (st) st.textContent = "Đã lưu hồ sơ lâm sàng.";
+    showToast("Đã lưu hồ sơ khám lâm sàng và chẩn đoán.");
+  }
 }
 
 async function saveCurrentFeatures() {
@@ -482,11 +734,28 @@ async function saveCurrentFeatures() {
 async function loadPatientHistory(pid) {
   const res = await fetch(`/api/patients/${encodeURIComponent(pid)}/history`);
   const d = await res.json();
-  if (res.ok && d.ok) renderHistoryRows(d.history || []);
+  if (res.ok && d.ok) {
+    renderHistoryRows(d.history || []);
+    currentVitals = d.vitals || [];
+    renderVitalsSection(currentVitals);
+    fillClinicalRecordForm(d.clinical_record || {});
+  }
 }
 
 function renderHistoryRows(rows) {
   const tb = document.getElementById("history_tbody");
+  const cmpBox = document.getElementById("history_compare_box");
+  if (cmpBox) {
+    if (rows && rows.length >= 2) {
+      const diff = Number(rows[0].prob) - Number(rows[1].prob);
+      const sign = diff > 0 ? "+" : "";
+      const trend = diff < -0.5 ? "giảm" : (diff > 0.5 ? "tăng" : "gần như không đổi");
+      cmpBox.innerHTML = `So sánh 2 lần sàng lọc gần nhất: <strong>${fmtDec(rows[1].prob, 1)}%</strong> &rarr; <strong>${fmtDec(rows[0].prob, 1)}%</strong> (${sign}${fmtDec(diff, 1)} điểm %, xu hướng ${trend}).`;
+      cmpBox.classList.remove("hidden");
+    } else {
+      cmpBox.classList.add("hidden");
+    }
+  }
   if (!rows || !rows.length) { tb.innerHTML = `<tr><td colspan="4" class="muted">Chưa có lịch sử lưu</td></tr>`; return; }
   tb.innerHTML = rows.map((r) => `
     <tr>
@@ -680,14 +949,11 @@ function drawXaiChart(items) {
   const { ctx, W, H } = setupHiDpi(c, 720, 290);
 
   const top = items.slice(0, 7);
-  const pL = 255, pR = 68, pT = 12, pB = 12;
+  const pL = 255, pR = 68, pT = 16, pB = 22;
   const rowH = (H - pT - pB) / top.length;
   const maxAbs = Math.max(0.25, ...top.map((it) => Math.abs(it.score)));
   const zeroX = pL + (W - pL - pR) * 0.44;
   const halfW = (W - pL - pR) * 0.46;
-
-  ctx.strokeStyle = "#9ca3af"; ctx.lineWidth = 1.2;
-  ctx.beginPath(); ctx.moveTo(zeroX, pT); ctx.lineTo(zeroX, H - pB); ctx.stroke();
 
   top.forEach((it, idx) => {
     const y = pT + idx * rowH + 6;
@@ -709,6 +975,7 @@ function drawXaiChart(items) {
     else { ctx.textAlign = "right"; ctx.fillText(scoreStr, zeroX - bw - 6, y + bh - 4); }
   });
   ctx.textAlign = "left";
+  drawAxesWithArrows(ctx, pL, pR, pT, pB, W, H, { yAxisX: zeroX });
 }
 
 function updateMetrics(m) {
@@ -721,6 +988,45 @@ function updateMetrics(m) {
   document.getElementById("k_prec").textContent = fmtDec(m.precision, 1) + "%";
   document.getElementById("k_rec").textContent = fmtDec(m.recall, 1) + "%";
   document.getElementById("k_f1").textContent = fmtDec(m.f1, 1) + "%";
+}
+
+/* Vẽ hệ trục tọa độ Oxy có mũi tên rõ nét cho mọi biểu đồ */
+function drawAxesWithArrows(ctx, pL, pR, pT, pB, W, H, opts = {}) {
+  const yAxisX = opts.yAxisX !== undefined ? opts.yAxisX : pL;
+  const xEnd = W - pR + 7;
+  const yTop = Math.max(6, pT - 7);
+  const yBot = H - pB;
+
+  ctx.save();
+  ctx.strokeStyle = "#334155";
+  ctx.fillStyle = "#334155";
+  ctx.lineWidth = 1.4;
+
+  // Trục ngang (Ox) + mũi tên sang phải
+  ctx.beginPath();
+  ctx.moveTo(pL, yBot);
+  ctx.lineTo(xEnd, yBot);
+  ctx.stroke();
+  ctx.beginPath();
+  ctx.moveTo(xEnd, yBot);
+  ctx.lineTo(xEnd - 7, yBot - 3.5);
+  ctx.lineTo(xEnd - 7, yBot + 3.5);
+  ctx.closePath();
+  ctx.fill();
+
+  // Trục dọc (Oy) + mũi tên hướng lên trên
+  ctx.beginPath();
+  ctx.moveTo(yAxisX, yBot);
+  ctx.lineTo(yAxisX, yTop);
+  ctx.stroke();
+  ctx.beginPath();
+  ctx.moveTo(yAxisX, yTop);
+  ctx.lineTo(yAxisX - 3.5, yTop + 7);
+  ctx.lineTo(yAxisX + 3.5, yTop + 7);
+  ctx.closePath();
+  ctx.fill();
+
+  ctx.restore();
 }
 
 function drawAxisLabels(ctx, W, H, pL, pR, pT, pB, xLabel, yLabel) {
@@ -783,6 +1089,7 @@ function drawLossChart() {
   ctx.fillStyle = "#1f3a5f"; ctx.fillText("— Train", pL + 4, 15);
   ctx.fillStyle = "#b91c1c"; ctx.fillText("— Validation", pL + 68, 15);
   ctx.fillStyle = "#166534"; ctx.fillText(`Epoch tốt nhất: ${lossData.bestEpoch}`, pL + 158, 15);
+  drawAxesWithArrows(ctx, pL, pR, pT, pB, W, H);
   drawAxisLabels(ctx, W, H, pL, pR, pT, pB, "Vòng huấn luyện (Epoch)", "Hàm mất mát (BCE Loss)");
 }
 
@@ -825,6 +1132,7 @@ function drawRocChart() {
   ctx.fillStyle = "#1f3a5f"; ctx.fillText(`MLP 2 lớp: ${fmtDec(rocData.mlp2.auc * 100, 1)}%`, lx, ly);
   ctx.fillStyle = "#166534"; ctx.fillText(`MLP 1 lớp: ${fmtDec(rocData.mlp1.auc * 100, 1)}%`, lx, ly + 17);
   ctx.fillStyle = "#6b7280"; ctx.fillText(`PLA: ${fmtDec(rocData.pla.auc * 100, 1)}%`, lx, ly + 34);
+  drawAxesWithArrows(ctx, pL, pR, pT, pB, W, H);
   drawAxisLabels(ctx, W, H, pL, pR, pT, pB, "Tỷ lệ báo nhầm (FPR)", "Tỷ lệ phát hiện đúng (TPR)");
 }
 
@@ -880,6 +1188,7 @@ function drawCostChart(d) {
   ctx.fillStyle = "#b91c1c"; ctx.beginPath(); ctx.arc(bx, by, 4.5, 0, Math.PI * 2); ctx.fill();
   ctx.textAlign = "left"; ctx.font = "11.5px Segoe UI, Arial";
   ctx.fillText(`Tối ưu: ${fmtDec(d.threshold, 2)}`, Math.min(W - 95, bx + 8), Math.max(15, by - 6));
+  drawAxesWithArrows(ctx, pL, pR, pT, pB, W, H);
   drawAxisLabels(ctx, W, H, pL, pR, pT, pB, "Ngưỡng ưu tiên khám (θ)", "Chi phí trung bình / ca");
 }
 
@@ -939,7 +1248,7 @@ async function retrainModel() {
   document.getElementById("lbl_grad").textContent = out.grad_check.max_error;
   document.getElementById("lbl_brier").textContent = fmtDec(out.brier_score, 4);
   document.getElementById("lbl_val_thr").textContent = fmtDec(valBestThreshold, 2);
-  document.getElementById("btn_val_thr").textContent = `Dùng ngưỡng Validation (${fmtDec(valBestThreshold, 2)})`;
+  document.getElementById("btn_val_thr").textContent = `Dùng ngưỡng đề xuất (${fmtDec(valBestThreshold, 2)})`;
 
   document.getElementById("cmp_tbody").innerHTML = out.comparison.map((r) => `
     <tr class="${r.highlight ? "row-hi" : ""}">
@@ -1015,6 +1324,7 @@ function drawAgeRateChart() {
     ctx.fillStyle = "#374151"; ctx.font = "11.5px Segoe UI, Arial";
     ctx.fillText(it.group, cx, H - pB + 16);
   });
+  drawAxesWithArrows(ctx, pL, pR, pT, pB, W, H);
   drawAxisLabels(ctx, W, H, pL, pR, pT, pB, "Nhóm tuổi (năm)", "Tỷ lệ có bệnh tim (%)");
 }
 
@@ -1049,6 +1359,7 @@ function drawDistChart() {
   ctx.fillStyle = "#166534"; ctx.fillText("■ Không bệnh (0)", pL + 4, 15);
   ctx.fillStyle = "#b91c1c"; ctx.fillText("■ Có bệnh (1)", pL + 118, 15);
   const xTitle = meta ? `${meta.label} (${meta.unit})` : code;
+  drawAxesWithArrows(ctx, pL, pR, pT, pB, W, H);
   drawAxisLabels(ctx, W, H, pL, pR, pT, pB, xTitle, "Số hồ sơ");
 }
 
@@ -1084,6 +1395,7 @@ function drawScatterChart() {
   ctx.textAlign = "left"; ctx.font = "11.5px Segoe UI, Arial";
   ctx.fillStyle = "#166534"; ctx.fillText("● Không bệnh (0)", pL + 4, 15);
   ctx.fillStyle = "#b91c1c"; ctx.fillText("● Có bệnh (1)", pL + 122, 15);
+  drawAxesWithArrows(ctx, pL, pR, pT, pB, W, H);
   drawAxisLabels(
     ctx, W, H, pL, pR, pT, pB,
     metaX ? `${metaX.label} (${metaX.unit})` : xCode,
