@@ -21,8 +21,8 @@ from core.mlp_model import (
 from core.model_artifact import SCHEMA_VERSION, load_model_artifact, save_model_artifact
 from core.patient_store import (
     NOTE_TEMPLATES, VALID_STATUSES, add_screening_record, bulk_import_patients,
-    delete_patient, get_patient, get_patient_history, init_db, list_patients,
-    phan_tang_nguy_co, phan_tich_khuyen_nghi, update_patient_clinical, upsert_patient,
+    delete_patient, get_patient, get_patient_history, init_db, kiem_tra_canh_bao_tuoi,
+    list_patients, phan_tang_nguy_co, phan_tich_khuyen_nghi, update_patient_clinical, upsert_patient,
 )
 
 app = Flask(__name__)
@@ -173,6 +173,7 @@ def _score_patient(patient, threshold=0.5):
     return {
         **patient, "prob": prob_pct, "label": pred["label"], "conclusion": pred["conclusion"],
         "risk_tier": tier, "risk_label": tier_label, "computed": pred["computed"],
+        "age_warning": kiem_tra_canh_bao_tuoi(patient["features"]["age_years"]),
         "recommendations": phan_tich_khuyen_nghi(patient["features"]),
         "contributions": pred["contributions"], "threshold": pred["threshold"],
     }
@@ -288,6 +289,7 @@ def api_predict():
     tier, tier_label = phan_tang_nguy_co(prob_pct, threshold)
     result.update({
         "prob": prob_pct, "risk_tier": tier, "risk_label": tier_label,
+        "age_warning": kiem_tra_canh_bao_tuoi(features["age_years"]),
         "recommendations": phan_tich_khuyen_nghi(features), "ok": True,
         "model_version": MODEL["model_version"],
         "test_metrics": tinh_chi_so_danh_gia(MODEL["y_test"], MODEL["P_test"], threshold=threshold),

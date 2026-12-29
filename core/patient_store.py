@@ -185,32 +185,43 @@ def phan_tang_nguy_co(prob_pct, threshold):
     th_pct = float(threshold) * 100.0
     watch_pct = max(5.0, th_pct - 15.0)
     if prob_pct >= th_pct:
-        return "high", "Cao — ưu tiên khám"
+        return "high", "Ưu tiên khám"
     if prob_pct >= watch_pct:
         return "medium", "Cần theo dõi"
-    return "low", "Thấp"
+    return "low", "Nguy cơ thấp"
+
+
+def kiem_tra_canh_bao_tuoi(age_years):
+    age = float(age_years)
+    if age < 30.0 or age > 65.0:
+        return (
+            f"Tuổi ({int(round(age))}) nằm ngoài khoảng dữ liệu huấn luyện chủ yếu (30 đến 65 tuổi). "
+            "Kết quả sàng lọc chỉ mang tính tham khảo hạn chế."
+        )
+    return ""
 
 
 def phan_tich_khuyen_nghi(raw_features):
     f = tinh_dac_trung_day_du(raw_features)
     items = []
     if f["ap_hi"] >= 140 or f["ap_lo"] >= 90:
-        items.append((f"Tăng huyết áp ({int(f['ap_hi'])}/{int(f['ap_lo'])} mmHg)", "Theo dõi huyết áp sáng/tối và giảm muối."))
+        items.append((f"Tăng huyết áp ({int(f['ap_hi'])}/{int(f['ap_lo'])} mmHg)", "Theo dõi huyết áp sáng và tối, giảm muối trong bữa ăn."))
     elif f["ap_hi"] >= 130 or f["ap_lo"] >= 85:
         items.append((f"Tiền tăng huyết áp ({int(f['ap_hi'])}/{int(f['ap_lo'])} mmHg)", "Kiểm tra huyết áp định kỳ."))
     if f["bmi"] >= 25.0:
         level = "Béo phì" if f["bmi"] >= 30.0 else "Thừa cân"
-        items.append((f"{level} (BMI {f['bmi']:.1f})", "Kiểm soát cân nặng và chế độ ăn."))
+        bmi_vn = f"{f['bmi']:.1f}".replace(".", ",")
+        items.append((f"{level} (BMI {bmi_vn})", "Kiểm soát cân nặng và chế độ ăn."))
     if f["cholesterol"] >= 2:
-        items.append((f"Cholesterol mức {f['cholesterol']}", "Cân nhắc xét nghiệm mỡ máu (LDL/HDL)."))
+        items.append((f"Cholesterol mức {f['cholesterol']} (theo thang 1 đến 3 của bộ dữ liệu)", "Cân nhắc xét nghiệm mỡ máu."))
     if f["gluc"] >= 2:
-        items.append((f"Đường huyết mức {f['gluc']}", "Kiểm tra đường huyết đói / HbA1c."))
+        items.append((f"Đường huyết mức {f['gluc']} (theo thang 1 đến 3 của bộ dữ liệu)", "Kiểm tra đường huyết đói hoặc HbA1c."))
     if f["smoke"] == 1:
-        items.append(("Hút thuốc lá", "Tư vấn ngưng thuốc lá."))
-    if f["active"] == 0:
-        items.append(("Ít vận động", "Tập thể dục tối thiểu 30 phút/ngày."))
+        items.append(("Có hút thuốc lá", "Tư vấn ngưng thuốc lá."))
     if f["alco"] == 1:
-        items.append(("Uống rượu bia", "Hạn chế rượu bia."))
+        items.append(("Có uống rượu bia", "Hạn chế rượu bia."))
+    if f["active"] == 0:
+        items.append(("Ít vận động thể chất", "Duy trì vận động tối thiểu 30 phút mỗi ngày."))
     if not items:
-        items.append(("Chỉ số trong ngưỡng tốt", "Duy trì lối sống lành mạnh."))
-    return [{"flag": fl, "advice": adv} for fl, adv in items[:5]]
+        items.append(("Các chỉ số trong ngưỡng tham chiếu", "Tiếp tục duy trì lối sống lành mạnh."))
+    return [{"flag": fl, "advice": adv} for fl, adv in items]

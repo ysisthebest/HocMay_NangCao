@@ -1,4 +1,4 @@
-/* CardioScreen 70K — Medical Cyan/Teal UI (5 views, 100% offline) */
+/* Tương tác giao diện phẳng cho hệ thống Sàng lọc nguy cơ tim mạch */
 const CODES = ["age_years","gender","height","weight","ap_hi","ap_lo","cholesterol","gluc","smoke","alco","active"];
 
 let patientsList = window.INITIAL_PATIENTS || [];
@@ -21,15 +21,75 @@ function esc(s) {
   return String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 }
 
+function fmtDec(v, d = 1) {
+  const n = Number(v);
+  if (!Number.isFinite(n)) return "--";
+  return n.toFixed(d).replace(".", ",");
+}
+
+function fmtInt(v) {
+  const n = Math.round(Number(v));
+  if (!Number.isFinite(n)) return "--";
+  return n.toString().replace(/\B(?=(\d{3})+(?!\d))/g, ".");
+}
+
+/* Chuẩn hóa Canvas độ phân giải cao (tối thiểu 2x Retina) để mọi biểu đồ siêu nét */
+function setupHiDpi(canvas, logicalW, logicalH) {
+  const dpr = Math.max(window.devicePixelRatio || 1, 2);
+  canvas.width = Math.round(logicalW * dpr);
+  canvas.height = Math.round(logicalH * dpr);
+  canvas.style.width = "100%";
+  canvas.style.height = "auto";
+  canvas.style.aspectRatio = `${logicalW} / ${logicalH}`;
+  const ctx = canvas.getContext("2d");
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctx.clearRect(0, 0, logicalW, logicalH);
+  return { ctx, W: logicalW, H: logicalH };
+}
+
+function openParamsModal() {
+  const p = getSelectedPatient();
+  if (!p || !currentPred) return;
+  const f = p.features;
+  const sexTxt = parseInt(f.gender, 10) === 1 ? "Nam" : "Nữ";
+  const lvlTxt = (v) => ({ 1: "Mức 1 (bình thường)", 2: "Mức 2 (trên bình thường)", 3: "Mức 3 (cao)" }[Math.round(v)] || String(v));
+  const ynTxt = (v) => (Math.round(v) === 1 ? "Có" : "Không");
+  const actTxt = (v) => (Math.round(v) === 1 ? "Thường xuyên" : "Ít vận động");
+
+  document.getElementById("pm_title").textContent = `Thông số hồ sơ: ${p.name} (${p.id})`;
+  document.getElementById("pm_sub").textContent = `Điểm sàng lọc: ${fmtDec(currentPred.prob, 1)}% (${currentPred.risk_label})`;
+
+  const cells = [
+    ["Tuổi, giới tính", `${Math.round(f.age_years)} tuổi, ${sexTxt}`],
+    ["Chiều cao, cân nặng", `${fmtDec(f.height, 0)} cm, ${fmtDec(f.weight, 1)} kg`],
+    ["Chỉ số BMI", `${fmtDec(currentPred.computed.bmi, 1)} kg/m²`],
+    ["Huyết áp (thu / trương)", `${Math.round(f.ap_hi)} / ${Math.round(f.ap_lo)} mmHg`],
+    ["Hiệu áp", `${fmtDec(currentPred.computed.pulse_pressure, 0)} mmHg`],
+    ["Cholesterol (thang 1-3)", lvlTxt(f.cholesterol)],
+    ["Đường huyết (thang 1-3)", lvlTxt(f.gluc)],
+    ["Hút thuốc lá", ynTxt(f.smoke)],
+    ["Uống rượu bia", ynTxt(f.alco)],
+    ["Vận động thể chất", actTxt(f.active)],
+  ];
+  document.getElementById("pm_grid").innerHTML = cells.map(([k, v]) => `
+    <div class="param-cell"><span>${esc(k)}</span><strong>${esc(v)}</strong></div>
+  `).join("");
+
+  document.getElementById("params_modal").classList.add("open");
+  drawXaiChart(currentPred.contributions || []);
+}
+
+function closeParamsModal() {
+  document.getElementById("params_modal").classList.remove("open");
+}
+
 function showToast(msg, isError = false) {
   const el = document.getElementById("toast_banner");
   if (!el) return;
   el.textContent = msg;
-  el.className = isError
-    ? "fixed bottom-5 right-5 z-[1000] max-w-md px-4 py-3 rounded-xl shadow-lg border text-[13px] font-medium bg-red-50 border-red-200 text-red-700"
-    : "fixed bottom-5 right-5 z-[1000] max-w-md px-4 py-3 rounded-xl shadow-lg border text-[13px] font-medium bg-emerald-50 border-emerald-200 text-emerald-700";
+  el.className = "toast show " + (isError ? "err" : "ok");
   clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => el.classList.add("hidden"), 4000);
+  toastTimer = setTimeout(() => { el.className = "toast"; }, 4000);
 }
 
 function toggleEmptyDetail(isEmpty) {
@@ -40,16 +100,10 @@ function toggleEmptyDetail(isEmpty) {
   wrapEl.classList.toggle("hidden", isEmpty);
 }
 
-function shortTierTag(tier) {
-  if (tier === "high") return '<span class="tag-hi">Cao</span>';
-  if (tier === "medium") return '<span class="tag-med">Theo dõi</span>';
-  return '<span class="tag-ok">Thấp</span>';
-}
-
-function statusChipHtml(st) {
-  if (st === "Đã khám") return `<span class="st-chip st-done">${esc(st)}</span>`;
-  if (st === "Tái khám") return `<span class="st-chip st-re">${esc(st)}</span>`;
-  return `<span class="st-chip">${esc(st || "Chờ khám")}</span>`;
+function tierTag(tier, customLabel) {
+  if (tier === "high") return `<span class="tag-hi">${esc(customLabel || "Ưu tiên khám")}</span>`;
+  if (tier === "medium") return `<span class="tag-med">${esc(customLabel || "Cần theo dõi")}</span>`;
+  return `<span class="tag-ok">${esc(customLabel || "Nguy cơ thấp")}</span>`;
 }
 
 function getSelectedPatient() {
@@ -59,27 +113,27 @@ function getSelectedPatient() {
 function switchTab(tabId) {
   document.querySelectorAll(".tab-pane").forEach((p) => p.classList.remove("active"));
   document.querySelectorAll(".tab-btn").forEach((b) => {
-    const isAct = b.getAttribute("data-tab") === tabId;
-    b.classList.toggle("active", isAct);
-    const badge = b.querySelector("span:first-child");
-    if (badge) {
-      badge.className = isAct
-        ? "w-5 h-5 rounded-md bg-brand-50 text-brand-600 text-[11px] font-bold flex items-center justify-center"
-        : "w-5 h-5 rounded-md bg-slate-100 text-slate-600 text-[11px] font-bold flex items-center justify-center";
-    }
+    b.classList.toggle("active", b.getAttribute("data-tab") === tabId);
   });
   const pane = document.getElementById(tabId);
   if (pane) pane.classList.add("active");
 
   const titles = {
-    "tab-screen": "Sàng lọc", "tab-whatif": "Mô phỏng What-if",
-    "tab-history": "Khám & Lịch sử", "tab-eval": "Đánh giá mô hình", "tab-eda": "Dữ liệu 70K",
+    "tab-screen": "Sàng lọc",
+    "tab-whatif": "Thử thay đổi chỉ số",
+    "tab-history": "Ghi chú và lịch sử",
+    "tab-eval": "Đánh giá mô hình",
+    "tab-eda": "Dữ liệu huấn luyện",
   };
   const h = document.getElementById("page_heading");
   if (h && titles[tabId]) h.textContent = titles[tabId];
 
-  if (tabId === "tab-whatif") updateWhatIfNow();
-  if (tabId === "tab-eval") { drawLossChart(); drawRocChart(); if (costCurveData) drawCostChart(costCurveData); }
+  if (tabId === "tab-whatif") updateWhatIfView();
+  if (tabId === "tab-eval") {
+    drawLossChart();
+    drawRocChart();
+    if (costCurveData) drawCostChart(costCurveData);
+  }
   if (tabId === "tab-eda") drawAllEdaCharts();
 }
 
@@ -104,15 +158,14 @@ function renderPatientTable() {
   const nHigh = patientsList.filter((p) => p.risk_tier === "high").length;
   const nMed = patientsList.filter((p) => p.risk_tier === "medium").length;
   const nWait = patientsList.filter((p) => (p.status || "Chờ khám") === "Chờ khám").length;
-  const setTxt = (id, v) => { const el = document.getElementById(id); if (el) el.textContent = v; };
-  setTxt("kpi_total", patientsList.length);
-  setTxt("kpi_high", nHigh);
-  setTxt("kpi_med", nMed);
-  setTxt("kpi_wait", nWait);
+  const sumEl = document.getElementById("summary_line");
+  if (sumEl) {
+    sumEl.textContent = `${fmtInt(patientsList.length)} hồ sơ, ${fmtInt(nHigh)} cần ưu tiên, ${fmtInt(nMed)} theo dõi, ${fmtInt(nWait)} chờ khám`;
+  }
 
   const tbody = document.getElementById("csv_tbody");
   if (!filtered.length) {
-    tbody.innerHTML = `<tr><td colspan="6" class="text-slate-400">Không có hồ sơ phù hợp</td></tr>`;
+    tbody.innerHTML = `<tr><td colspan="6" class="muted">Không có hồ sơ phù hợp</td></tr>`;
     return;
   }
   tbody.innerHTML = filtered.map((r) => {
@@ -120,11 +173,11 @@ function renderPatientTable() {
     return `
       <tr class="${r.id === selectedId ? "selected" : ""}" onclick="selectPatient('${esc(r.id)}')">
         <td><strong>${esc(r.id)}</strong></td>
-        <td style="text-align:left;">${esc(r.name)}</td>
-        <td>${Math.round(r.features.age_years)}/${sexTxt}</td>
-        <td><strong>${r.prob}%</strong></td>
-        <td>${shortTierTag(r.risk_tier)}</td>
-        <td>${statusChipHtml(r.status)}</td>
+        <td>${esc(r.name)}</td>
+        <td>${Math.round(r.features.age_years)}, ${sexTxt}</td>
+        <td><strong>${fmtDec(r.prob, 1)}%</strong></td>
+        <td>${tierTag(r.risk_tier, r.risk_label)}</td>
+        <td><span class="st-chip">${esc(r.status || "Chờ khám")}</span></td>
       </tr>
     `;
   }).join("");
@@ -132,14 +185,17 @@ function renderPatientTable() {
 
 function fillFormFromPatient(p) {
   if (!p) return;
-  CODES.forEach((c) => { const el = document.getElementById("f_" + c); if (el && p.features[c] !== undefined) el.value = p.features[c]; });
+  CODES.forEach((c) => {
+    const el = document.getElementById("f_" + c);
+    if (el && p.features[c] !== undefined) el.value = p.features[c];
+  });
   const sexTxt = parseInt(p.features.gender, 10) === 1 ? "Nam" : "Nữ";
-  const labelFull = `${p.id} — ${p.name} (${Math.round(p.features.age_years)} tuổi, ${sexTxt})`;
-  document.getElementById("current_patient_title").textContent = labelFull;
-  const hdrP = document.getElementById("hdr_active_patient");
-  if (hdrP) hdrP.textContent = `${p.id} · ${p.name}`;
+  const heading = `${p.name} (${p.id}), ${Math.round(p.features.age_years)} tuổi, ${sexTxt}`;
+  document.getElementById("current_patient_title").textContent = heading;
+  const vb = document.getElementById("viewing_patient_banner");
+  if (vb) vb.textContent = `Đang xem: ${p.name} (${p.id})`;
   const wiP = document.getElementById("wi_patient_name");
-  if (wiP) wiP.textContent = labelFull;
+  if (wiP) wiP.textContent = heading;
 
   document.getElementById("cl_status").value = p.status || "Chờ khám";
   document.getElementById("cl_action").value = p.action_plan || "";
@@ -167,7 +223,9 @@ async function refreshPatients(keepSelection = true) {
   const out = await res.json();
   if (!res.ok || !out.ok) return;
   patientsList = out.patients || [];
-  if (!keepSelection || !patientsList.some((p) => p.id === selectedId)) selectedId = patientsList.length ? patientsList[0].id : null;
+  if (!keepSelection || !patientsList.some((p) => p.id === selectedId)) {
+    selectedId = patientsList.length ? patientsList[0].id : null;
+  }
   renderPatientTable();
 }
 
@@ -177,22 +235,20 @@ function applyValThreshold() {
 }
 
 function onThresholdChange() {
-  const val = parseFloat(document.getElementById("f_thr").value).toFixed(2);
-  document.getElementById("lbl_thr").textContent = val;
-  document.getElementById("lbl_thr_eval").textContent = val;
-  const ht = document.getElementById("hdr_thr");
-  if (ht) ht.textContent = val;
+  const val = parseFloat(document.getElementById("f_thr").value);
+  document.getElementById("lbl_thr").textContent = fmtDec(val, 2);
+  document.getElementById("lbl_thr_eval").textContent = fmtDec(val, 2);
   predictNow(false);
   refreshPatients(true);
-  updateWhatIfNow();
+  updateWhatIfView();
 }
 
 function collectFormFeatures(prefix = "f_") {
   const features = {};
   for (const c of CODES) {
-    const raw = document.getElementById(prefix + c).value;
-    if (raw === "") return null;
-    features[c] = parseFloat(raw);
+    const el = document.getElementById(prefix + c);
+    if (!el || String(el.value).trim() === "") return null;
+    features[c] = parseFloat(el.value);
   }
   return features;
 }
@@ -210,14 +266,25 @@ async function predictNow(saveHistory = false) {
     if (!res.ok || d.ok === false) { showToast(d.error || "Chỉ số không hợp lệ.", true); return; }
 
     currentPred = d;
-    document.getElementById("res_prob").textContent = d.prob + "%";
-    document.getElementById("res_formula").textContent = `θ = ${d.threshold.toFixed(2)} · Nhãn ${d.label}`;
+    document.getElementById("res_prob").textContent = fmtDec(d.prob, 1) + "%";
+    document.getElementById("res_formula").textContent = `Ngưỡng ưu tiên khám đang áp dụng: ${fmtDec(d.threshold, 2)}`;
     if (d.computed) {
-      document.getElementById("res_derived").textContent = `BMI: ${d.computed.bmi} · Hiệu áp: ${d.computed.pulse_pressure} mmHg`;
+      document.getElementById("res_derived").textContent =
+        `BMI ${fmtDec(d.computed.bmi, 1)} kg/m², huyết áp ${Math.round(features.ap_hi)}/${Math.round(features.ap_lo)} mmHg, hiệu áp ${fmtDec(d.computed.pulse_pressure, 0)} mmHg`;
     }
     const badge = document.getElementById("res_badge");
     badge.textContent = d.risk_label;
     badge.className = d.risk_tier === "high" ? "tag-hi" : (d.risk_tier === "medium" ? "tag-med" : "tag-ok");
+
+    // Cảnh báo tuổi ngoài khoảng 30-65 (A6)
+    const ageBox = document.getElementById("age_warning_box");
+    if (d.age_warning) {
+      ageBox.textContent = d.age_warning;
+      ageBox.classList.remove("hidden");
+    } else {
+      ageBox.textContent = "";
+      ageBox.classList.add("hidden");
+    }
 
     document.getElementById("warn_list").innerHTML = (d.recommendations || []).map((r) => `
       <li class="rec-item"><div class="rec-flag">${esc(r.flag)}</div><div class="rec-advice">${esc(r.advice)}</div></li>
@@ -231,32 +298,23 @@ async function predictNow(saveHistory = false) {
   }
 }
 
-/* What-if */
+/* Màn 2: Thử thay đổi chỉ số (đủ rượu bia, đường huyết; báo rõ khi chưa đổi gì) */
 function resetWhatIf(skipFetch = false) {
   const p = getSelectedPatient();
   if (!p) return;
   const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
   const f = p.features;
-  document.getElementById("wi_weight").value = clamp(f.weight, 40, 140);
-  document.getElementById("wi_ap_hi").value = clamp(f.ap_hi, 80, 200);
-  document.getElementById("wi_ap_lo").value = clamp(f.ap_lo, 50, 130);
+  document.getElementById("wi_weight").value = clamp(Math.round(f.weight), 40, 140);
+  document.getElementById("wi_ap_hi").value = clamp(Math.round(f.ap_hi), 80, 200);
+  document.getElementById("wi_ap_lo").value = clamp(Math.round(f.ap_lo), 50, 130);
   document.getElementById("wi_cholesterol").value = String(Math.round(f.cholesterol));
+  document.getElementById("wi_gluc").value = String(Math.round(f.gluc));
   document.getElementById("wi_smoke").value = String(Math.round(f.smoke));
+  document.getElementById("wi_alco").value = String(Math.round(f.alco));
   document.getElementById("wi_active").value = String(Math.round(f.active));
   updateWhatIfLabels();
-
-  if (!skipFetch) updateWhatIfNow();
-  else {
-    document.getElementById("wi_base_prob").textContent = p.prob + "%";
-    document.getElementById("wi_sim_prob").textContent = p.prob + "%";
-    document.getElementById("wi_sim_bmi").textContent = `${p.bmi} kg/m²`;
-    const dEl = document.getElementById("wi_delta");
-    dEl.textContent = "0.0%"; dEl.className = "wi-delta-flat text-lg";
-    const bEl = document.getElementById("wi_sim_badge");
-    bEl.textContent = p.risk_label;
-    bEl.className = p.risk_tier === "high" ? "tag-hi" : (p.risk_tier === "medium" ? "tag-med" : "tag-ok");
-    drawWhatIfChart(p.prob, p.prob, parseFloat(document.getElementById("f_thr").value) * 100);
-  }
+  if (!skipFetch) updateWhatIfView();
+  else showWhatIfUnchanged(p);
 }
 
 function updateWhatIfLabels() {
@@ -265,26 +323,51 @@ function updateWhatIfLabels() {
   document.getElementById("wi_lbl_ap_lo").textContent = `${document.getElementById("wi_ap_lo").value} mmHg`;
 }
 
-function onWhatIfChange() {
-  updateWhatIfLabels();
-  clearTimeout(whatIfTimer);
-  whatIfTimer = setTimeout(updateWhatIfNow, 80);
+function showWhatIfUnchanged(p) {
+  document.getElementById("wi_unchanged_msg").classList.remove("hidden");
+  document.getElementById("wi_compare_area").classList.add("hidden");
+  const bEl = document.getElementById("wi_sim_badge");
+  bEl.textContent = p ? p.risk_label : "--";
+  bEl.className = p && p.risk_tier === "high" ? "tag-hi" : (p && p.risk_tier === "medium" ? "tag-med" : "tag-ok");
 }
 
-async function updateWhatIfNow() {
-  const p = getSelectedPatient();
-  if (!p) return;
+function getWhatIfFeatures(p) {
   let apHi = parseFloat(document.getElementById("wi_ap_hi").value);
   let apLo = parseFloat(document.getElementById("wi_ap_lo").value);
   if (apHi <= apLo) { apLo = Math.max(50, apHi - 10); document.getElementById("wi_ap_lo").value = apLo; updateWhatIfLabels(); }
-  const simFeatures = {
+  return {
     ...p.features,
     weight: parseFloat(document.getElementById("wi_weight").value),
-    ap_hi: apHi, ap_lo: apLo,
+    ap_hi: apHi,
+    ap_lo: apLo,
     cholesterol: parseFloat(document.getElementById("wi_cholesterol").value),
+    gluc: parseFloat(document.getElementById("wi_gluc").value),
     smoke: parseFloat(document.getElementById("wi_smoke").value),
+    alco: parseFloat(document.getElementById("wi_alco").value),
     active: parseFloat(document.getElementById("wi_active").value),
   };
+}
+
+function isWhatIfChanged(base, sim) {
+  return ["weight", "ap_hi", "ap_lo", "cholesterol", "gluc", "smoke", "alco", "active"].some(
+    (k) => Math.abs(Number(base[k]) - Number(sim[k])) > 1e-6
+  );
+}
+
+function onWhatIfChange() {
+  updateWhatIfLabels();
+  clearTimeout(whatIfTimer);
+  whatIfTimer = setTimeout(updateWhatIfView, 80);
+}
+
+async function updateWhatIfView() {
+  const p = getSelectedPatient();
+  if (!p) return;
+  const simFeatures = getWhatIfFeatures(p);
+  if (!isWhatIfChanged(p.features, simFeatures)) {
+    showWhatIfUnchanged(p);
+    return;
+  }
   const threshold = parseFloat(document.getElementById("f_thr").value);
   const res = await fetch("/api/predict_whatif", {
     method: "POST", headers: { "Content-Type": "application/json" },
@@ -293,13 +376,17 @@ async function updateWhatIfNow() {
   const d = await res.json();
   if (!res.ok || !d.ok) return;
 
-  document.getElementById("wi_base_prob").textContent = d.base_prob + "%";
-  document.getElementById("wi_sim_prob").textContent = d.sim_prob + "%";
-  document.getElementById("wi_sim_bmi").textContent = `${d.sim_bmi} kg/m²`;
+  document.getElementById("wi_unchanged_msg").classList.add("hidden");
+  document.getElementById("wi_compare_area").classList.remove("hidden");
+  document.getElementById("wi_base_prob").textContent = fmtDec(d.base_prob, 1) + "%";
+  document.getElementById("wi_sim_prob").textContent = fmtDec(d.sim_prob, 1) + "%";
+  document.getElementById("wi_sim_bmi").textContent = `${fmtDec(d.sim_bmi, 1)} kg/m²`;
+
   const dEl = document.getElementById("wi_delta");
   const sign = d.delta > 0 ? "+" : "";
-  dEl.textContent = `${sign}${d.delta.toFixed(1)}%`;
-  dEl.className = (d.delta < -0.05 ? "wi-delta-good" : (d.delta > 0.05 ? "wi-delta-bad" : "wi-delta-flat")) + " text-lg";
+  dEl.textContent = `${sign}${fmtDec(d.delta, 1)} điểm %`;
+  dEl.className = d.delta < -0.05 ? "wi-delta-good" : (d.delta > 0.05 ? "wi-delta-bad" : "wi-delta-flat");
+
   const bEl = document.getElementById("wi_sim_badge");
   bEl.textContent = d.sim_tier_label;
   bEl.className = d.sim_tier === "high" ? "tag-hi" : (d.sim_tier === "medium" ? "tag-med" : "tag-ok");
@@ -309,13 +396,12 @@ async function updateWhatIfNow() {
 function drawWhatIfChart(baseP, simP, thrP) {
   const c = document.getElementById("whatifCanvas");
   if (!c) return;
-  const ctx = c.getContext("2d");
-  const W = c.width, H = c.height, pL = 95, pR = 52, pT = 20, pB = 24;
-  ctx.clearRect(0, 0, W, H);
+  const { ctx, W, H } = setupHiDpi(c, 520, 175);
+  const pL = 122, pR = 62, pT = 24, pB = 26;
   const barW = W - pL - pR;
   const xOf = (v) => pL + (Math.max(0, Math.min(100, v)) / 100) * barW;
 
-  ctx.strokeStyle = "#e2e8f0"; ctx.fillStyle = "#64748b"; ctx.font = "10.5px Segoe UI, Arial";
+  ctx.strokeStyle = "#e5e7eb"; ctx.fillStyle = "#4b5563"; ctx.font = "12px Segoe UI, Arial";
   [0, 25, 50, 75, 100].forEach((v) => {
     const x = xOf(v);
     ctx.beginPath(); ctx.moveTo(x, pT); ctx.lineTo(x, H - pB); ctx.stroke();
@@ -323,29 +409,29 @@ function drawWhatIfChart(baseP, simP, thrP) {
   });
 
   const rows = [
-    { label: "Hiện tại", val: baseP, color: "#64748b" },
-    { label: "Mô phỏng", val: simP, color: simP < baseP ? "#059669" : "#0891b2" },
+    { label: "Hiện tại", val: baseP, color: "#6b7280" },
+    { label: "Sau thay đổi", val: simP, color: simP < baseP ? "#166534" : "#1f3a5f" },
   ];
   rows.forEach((r, i) => {
-    const y = pT + 14 + i * 52;
-    ctx.fillStyle = "#f1f5f9"; ctx.fillRect(pL, y, barW, 28);
+    const y = pT + 14 + i * 54;
+    ctx.fillStyle = "#f3f4f6"; ctx.fillRect(pL, y, barW, 28);
     ctx.fillStyle = r.color; ctx.fillRect(pL, y, (r.val / 100) * barW, 28);
-    ctx.fillStyle = "#0f172a"; ctx.font = "600 12px Segoe UI, Arial"; ctx.textAlign = "right";
-    ctx.fillText(r.label, pL - 10, y + 18);
+    ctx.fillStyle = "#111827"; ctx.font = "600 13px Segoe UI, Arial"; ctx.textAlign = "right";
+    ctx.fillText(r.label, pL - 10, y + 19);
     ctx.fillStyle = r.color; ctx.textAlign = "left";
-    ctx.fillText(r.val.toFixed(1) + "%", xOf(r.val) + 6, y + 18);
+    ctx.fillText(fmtDec(r.val, 1) + "%", xOf(r.val) + 6, y + 19);
   });
 
   const tx = xOf(thrP);
-  ctx.strokeStyle = "#dc2626"; ctx.setLineDash([4, 3]); ctx.lineWidth = 1.5;
+  ctx.strokeStyle = "#b91c1c"; ctx.setLineDash([4, 3]); ctx.lineWidth = 1.5;
   ctx.beginPath(); ctx.moveTo(tx, pT); ctx.lineTo(tx, H - pB); ctx.stroke();
   ctx.setLineDash([]);
-  ctx.fillStyle = "#dc2626"; ctx.font = "10.5px Segoe UI, Arial"; ctx.textAlign = "center";
-  ctx.fillText(`θ=${(thrP/100).toFixed(2)}`, tx, 13);
+  ctx.fillStyle = "#b91c1c"; ctx.font = "12px Segoe UI, Arial"; ctx.textAlign = "center";
+  ctx.fillText(`Ngưỡng ${fmtDec(thrP / 100, 2)}`, tx, 15);
   ctx.textAlign = "left";
 }
 
-/* Clinical notes & history */
+/* Màn 3: Ghi chú và lịch sử */
 function insertNoteTemplate() {
   const sel = document.getElementById("cl_template");
   if (!sel.value) return;
@@ -365,11 +451,11 @@ async function saveClinicalInfo() {
     }),
   });
   const d = await res.json();
-  if (!res.ok || !d.ok) { showToast(d.error || "Lưu thất bại.", true); return; }
+  if (!res.ok || !d.ok) { showToast(d.error || "Lưu ghi chú thất bại.", true); return; }
   const p = getSelectedPatient();
   if (p) { p.status = d.patient.status; p.action_plan = d.patient.action_plan; p.note = d.patient.note; }
   renderPatientTable();
-  document.getElementById("clinical_save_status").textContent = "Đã lưu.";
+  document.getElementById("clinical_save_status").textContent = "Đã lưu ghi chú.";
   showToast("Đã lưu ghi chú.");
 }
 
@@ -377,19 +463,19 @@ async function saveCurrentFeatures() {
   const p = getSelectedPatient();
   if (!p) return;
   const features = collectFormFeatures("f_");
-  if (!features) { showToast("Vui lòng nhập đầy đủ chỉ số.", true); return; }
+  if (!features) { showToast("Vui lòng nhập đầy đủ các chỉ số.", true); return; }
   const threshold = parseFloat(document.getElementById("f_thr").value);
   const res = await fetch("/api/patients", {
     method: "POST", headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ id: p.id, name: p.name, features, threshold }),
   });
   const d = await res.json();
-  if (!res.ok || !d.ok) { showToast(d.error || "Lưu thất bại.", true); return; }
+  if (!res.ok || !d.ok) { showToast(d.error || "Lưu chỉ số thất bại.", true); return; }
   await refreshPatients(true);
   await predictNow(false);
   renderHistoryRows(d.history || []);
   resetWhatIf(true);
-  document.getElementById("feat_save_status").textContent = "Đã lưu.";
+  document.getElementById("feat_save_status").textContent = "Đã lưu chỉ số và lịch sử.";
   showToast("Đã lưu chỉ số và ghi lịch sử.");
 }
 
@@ -401,55 +487,69 @@ async function loadPatientHistory(pid) {
 
 function renderHistoryRows(rows) {
   const tb = document.getElementById("history_tbody");
-  if (!rows || !rows.length) { tb.innerHTML = `<tr><td colspan="5" class="text-slate-400">Chưa có lịch sử</td></tr>`; return; }
+  if (!rows || !rows.length) { tb.innerHTML = `<tr><td colspan="4" class="muted">Chưa có lịch sử lưu</td></tr>`; return; }
   tb.innerHTML = rows.map((r) => `
     <tr>
-      <td>${esc(r.created_at)}</td><td>${esc(r.model_version)}</td>
-      <td><strong>${r.prob}%</strong></td><td>${parseFloat(r.threshold).toFixed(2)}</td>
-      <td>${shortTierTag(r.risk_tier)}</td>
+      <td>${esc(r.created_at)}</td>
+      <td><strong>${fmtDec(r.prob, 1)}%</strong></td>
+      <td>${fmtDec(r.threshold, 2)}</td>
+      <td>${tierTag(r.risk_tier)}</td>
     </tr>
   `).join("");
 }
 
-/* Modal & CSV & Print */
+/* Hộp thêm hồ sơ mới: để trống toàn bộ ô nhập (A7) */
 function openNewPatientModal() {
   document.getElementById("np_error").textContent = "";
-  document.getElementById("np_id").value = `BN-${String(patientsList.length + 1).padStart(3, "0")}`;
+  document.getElementById("np_id").value = "";
   document.getElementById("np_name").value = "";
+  CODES.forEach((c) => {
+    const el = document.getElementById("np_" + c);
+    if (el) el.value = "";
+  });
   document.getElementById("new_patient_modal").classList.add("open");
 }
-function closeNewPatientModal() { document.getElementById("new_patient_modal").classList.remove("open"); }
+
+function closeNewPatientModal() {
+  document.getElementById("new_patient_modal").classList.remove("open");
+}
 
 async function submitNewPatient() {
   const id = document.getElementById("np_id").value.trim();
   const name = document.getElementById("np_name").value.trim();
   const errEl = document.getElementById("np_error");
-  if (!id || !name) { errEl.textContent = "Vui lòng nhập mã BN và họ tên."; return; }
+  if (!id || !name) { errEl.textContent = "Vui lòng nhập mã bệnh nhân và họ tên."; return; }
   const features = collectFormFeatures("np_");
-  if (!features) { errEl.textContent = "Vui lòng nhập đầy đủ chỉ số."; return; }
+  if (!features) { errEl.textContent = "Vui lòng điền và chọn đầy đủ tất cả các chỉ số bắt buộc."; return; }
   const threshold = parseFloat(document.getElementById("f_thr").value);
+
   const res = await fetch("/api/patients", {
     method: "POST", headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ id, name, features, threshold }),
   });
   const d = await res.json();
-  if (!res.ok || !d.ok) { errEl.textContent = d.error || "Lưu thất bại."; return; }
+  if (!res.ok || !d.ok) { errEl.textContent = d.error || "Không thể lưu hồ sơ."; return; }
   closeNewPatientModal();
   await refreshPatients(false);
   await selectPatient(d.patient.id);
-  showToast(`Đã thêm ${d.patient.id}.`);
+  showToast(`Đã thêm hồ sơ ${d.patient.id}.`);
 }
 
 async function deleteCurrentPatient() {
   const p = getSelectedPatient();
-  if (!p || !confirm(`Xóa hồ sơ ${p.id} — ${p.name}?`)) return;
+  if (!p || !confirm(`Xóa hồ sơ ${p.name} (${p.id})?`)) return;
   const res = await fetch(`/api/patients/${encodeURIComponent(p.id)}`, { method: "DELETE" });
   const d = await res.json();
-  if (!res.ok || !d.ok) { showToast(d.error || "Xóa thất bại.", true); return; }
-  showToast(`Đã xóa ${p.id}.`);
+  if (!res.ok || !d.ok) { showToast(d.error || "Xóa hồ sơ thất bại.", true); return; }
+  showToast(`Đã xóa hồ sơ ${p.id}.`);
   await refreshPatients(false);
-  if (selectedId) await selectPatient(selectedId);
-  else toggleEmptyDetail(true);
+  if (selectedId) {
+    await selectPatient(selectedId);
+    switchTab("tab-screen");
+  } else {
+    toggleEmptyDetail(true);
+    switchTab("tab-screen");
+  }
 }
 
 async function uploadCsv() {
@@ -465,7 +565,7 @@ async function uploadCsv() {
   renderPatientTable();
   if (selectedId) await selectPatient(selectedId);
   else toggleEmptyDetail(true);
-  showToast(`Đã nạp ${patientsList.length} hồ sơ.`);
+  showToast(`Đã nạp ${fmtInt(patientsList.length)} hồ sơ.`);
 }
 
 function exportCsv() {
@@ -473,122 +573,217 @@ function exportCsv() {
   window.location.href = `/api/export_csv?threshold=${thr}`;
 }
 
+/* Phiếu in A4: bỏ Gradient x Input, bỏ θ/tên model, in đủ khuyến nghị & bảng chỉ số đầu vào (D1-D4) */
 function printScreeningSheet() {
   const p = getSelectedPatient();
   if (!p || !currentPred) return;
   const nowStr = new Date().toLocaleString("vi-VN");
   const f = p.features;
   const sexTxt = parseInt(f.gender, 10) === 1 ? "Nam" : "Nữ";
-  const recRows = (currentPred.recommendations || []).map((r) => `<tr><td>${esc(r.flag)}</td><td>${esc(r.advice)}</td></tr>`).join("");
-  const factorRows = (currentPred.contributions || []).slice(0, 5).map((it) => `
-    <tr><td>${esc(it.label)}</td><td>${esc(it.raw_val)}</td><td>${it.score >= 0 ? "+" : ""}${it.score.toFixed(3)}</td><td>${it.score >= 0 ? "Tăng nguy cơ" : "Giảm nguy cơ"}</td></tr>
+  const lvlTxt = (v) => ({ 1: "Mức 1 (bình thường)", 2: "Mức 2 (trên bình thường)", 3: "Mức 3 (cao)" }[Math.round(v)] || String(v));
+  const ynTxt = (v) => (Math.round(v) === 1 ? "Có" : "Không");
+  const actTxt = (v) => (Math.round(v) === 1 ? "Thường xuyên" : "Ít vận động");
+
+  const recRows = (currentPred.recommendations || []).map((r) => `
+    <tr><td>${esc(r.flag)}</td><td>${esc(r.advice)}</td></tr>
   `).join("");
+
+  const ageWarnHtml = currentPred.age_warning
+    ? `<div style="margin-top:8px; padding:6px 8px; border:1px solid #92400e; font-size:11.5px;">${esc(currentPred.age_warning)}</div>`
+    : "";
 
   document.getElementById("print_sheet").innerHTML = `
     <div class="ps-head">
-      <div><div class="ps-title">PHIẾU KẾT QUẢ SÀNG LỌC NGUY CƠ TIM MẠCH</div><div>CardioScreen 70K — MLP (${esc(currentPred.model_version || summaryInit.modelVersion)})</div></div>
-      <div class="ps-meta"><div>Ngày giờ in: ${esc(nowStr)}</div><div>Mã hồ sơ: <strong>${esc(p.id)}</strong></div></div>
-    </div>
-    <div class="ps-section">
-      <h3>1. Thông tin bệnh nhân</h3>
-      <div class="ps-grid">
-        <div>Họ tên: <strong>${esc(p.name)}</strong></div>
-        <div>Tuổi / Giới: <strong>${Math.round(f.age_years)} / ${sexTxt}</strong></div>
-        <div>Cao / Nặng / BMI: <strong>${f.height} cm / ${f.weight} kg / ${currentPred.computed.bmi}</strong></div>
-        <div>Huyết áp: <strong>${f.ap_hi}/${f.ap_lo} mmHg</strong></div>
-        <div>Trạng thái: <strong>${esc(p.status || "Chờ khám")}</strong></div>
-        <div>Hướng xử lý: <strong>${esc(p.action_plan || "Chưa cập nhật")}</strong></div>
+      <div>
+        <div class="ps-title">PHIẾU KẾT QUẢ SÀNG LỌC NGUY CƠ TIM MẠCH</div>
+        <div>Hỗ trợ đánh giá ban đầu trước khi bác sĩ thăm khám</div>
+      </div>
+      <div class="ps-meta">
+        <div>Ngày giờ in: ${esc(nowStr)}</div>
+        <div>Mã hồ sơ: <strong>${esc(p.id)}</strong></div>
       </div>
     </div>
+
+    <div class="ps-section">
+      <h3>1. Thông tin bệnh nhân và chỉ số đầu vào</h3>
+      <table class="ps-table">
+        <tbody>
+          <tr>
+            <th>Họ và tên</th><td><strong>${esc(p.name)}</strong></td>
+            <th>Tuổi, giới tính</th><td>${Math.round(f.age_years)} tuổi, ${sexTxt}</td>
+          </tr>
+          <tr>
+            <th>Chiều cao, cân nặng</th><td>${fmtDec(f.height, 0)} cm, ${fmtDec(f.weight, 1)} kg</td>
+            <th>Chỉ số BMI</th><td>${fmtDec(currentPred.computed.bmi, 1)} kg/m²</td>
+          </tr>
+          <tr>
+            <th>Huyết áp (thu / trương)</th><td>${Math.round(f.ap_hi)} / ${Math.round(f.ap_lo)} mmHg</td>
+            <th>Hiệu áp</th><td>${fmtDec(currentPred.computed.pulse_pressure, 0)} mmHg</td>
+          </tr>
+          <tr>
+            <th>Cholesterol (thang 1 đến 3)</th><td>${lvlTxt(f.cholesterol)}</td>
+            <th>Đường huyết (thang 1 đến 3)</th><td>${lvlTxt(f.gluc)}</td>
+          </tr>
+          <tr>
+            <th>Hút thuốc lá</th><td>${ynTxt(f.smoke)}</td>
+            <th>Uống rượu bia</th><td>${ynTxt(f.alco)}</td>
+          </tr>
+          <tr>
+            <th>Vận động thể chất</th><td>${actTxt(f.active)}</td>
+            <th>Trạng thái, hướng xử lý</th><td>${esc(p.status || "Chờ khám")}${p.action_plan ? ", " + esc(p.action_plan) : ""}</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
     <div class="ps-section">
       <h3>2. Kết quả sàng lọc</h3>
-      <div class="ps-verdict"><span>Xác suất: ${currentPred.prob}% (θ = ${currentPred.threshold.toFixed(2)})</span><span>Mức nguy cơ: ${esc(currentPred.risk_label)}</span></div>
+      <div class="ps-verdict">
+        <span>Điểm sàng lọc: ${fmtDec(currentPred.prob, 1)}%</span>
+        <span>Mức ưu tiên: ${esc(currentPred.risk_label)}</span>
+      </div>
+      ${ageWarnHtml}
     </div>
-    <div class="ps-section"><h3>3. Dấu hiệu &amp; khuyến nghị</h3><table class="ps-table"><thead><tr><th>Dấu hiệu</th><th>Khuyến nghị</th></tr></thead><tbody>${recRows}</tbody></table></div>
-    <div class="ps-section"><h3>4. Yếu tố ảnh hưởng (Gradient × Input)</h3><table class="ps-table"><thead><tr><th>Chỉ số</th><th>Giá trị</th><th>Điểm</th><th>Tác động</th></tr></thead><tbody>${factorRows}</tbody></table></div>
-    <div class="ps-section"><h3>5. Ghi chú bác sĩ</h3><div style="min-height:48px; border:1px solid #cbd5e1; padding:8px;">${esc(p.note || "Không có ghi chú thêm.")}</div></div>
-    <div class="ps-disclaimer">Kết quả tham khảo hỗ trợ sàng lọc ban đầu, không thay thế chẩn đoán lâm sàng của bác sĩ.</div>
-    <div class="ps-sign"><div class="ps-sign-box"><div><strong>Bác sĩ / Người sàng lọc</strong></div><div style="font-size:11px;color:#475569;">(Ký và ghi rõ họ tên)</div><div class="ps-sign-space"></div></div></div>
+
+    <div class="ps-section">
+      <h3>3. Các dấu hiệu cần lưu ý và khuyến nghị</h3>
+      <table class="ps-table">
+        <thead><tr><th>Dấu hiệu</th><th>Khuyến nghị</th></tr></thead>
+        <tbody>${recRows}</tbody>
+      </table>
+    </div>
+
+    <div class="ps-section">
+      <h3>4. Ghi chú của bác sĩ</h3>
+      <div style="min-height:48px; border:1px solid #9ca3af; padding:8px;">${esc(p.note || "Không có ghi chú thêm.")}</div>
+    </div>
+
+    <div class="ps-disclaimer">
+      Lưu ý: Kết quả trên chỉ dùng hỗ trợ sàng lọc ban đầu, không thay thế chẩn đoán lâm sàng cuối cùng của bác sĩ chuyên khoa.
+    </div>
+
+    <div class="ps-sign">
+      <div class="ps-sign-box">
+        <div><strong>Bác sĩ / Người thực hiện</strong></div>
+        <div style="font-size:11px;color:#4b5563;">(Ký và ghi rõ họ tên)</div>
+        <div class="ps-sign-space"></div>
+      </div>
+    </div>
   `;
   window.print();
 }
 
-/* Charts (Medical Cyan #0891b2 + Health Green #059669 + Red #dc2626) */
+/* Biểu đồ yếu tố ảnh hưởng: rộng toàn khung, chữ >= 13px (C1) */
 function drawXaiChart(items) {
   const c = document.getElementById("xaiCanvas");
   if (!c || !items.length) return;
-  const ctx = c.getContext("2d");
-  const W = c.width, H = c.height;
-  ctx.clearRect(0, 0, W, H);
+  const { ctx, W, H } = setupHiDpi(c, 720, 290);
+
   const top = items.slice(0, 7);
-  const pL = 165, pR = 48, pT = 8, pB = 8;
+  const pL = 255, pR = 68, pT = 12, pB = 12;
   const rowH = (H - pT - pB) / top.length;
   const maxAbs = Math.max(0.25, ...top.map((it) => Math.abs(it.score)));
-  const zeroX = pL + (W - pL - pR) * 0.48;
+  const zeroX = pL + (W - pL - pR) * 0.44;
   const halfW = (W - pL - pR) * 0.46;
 
-  ctx.strokeStyle = "#cbd5e1"; ctx.lineWidth = 1;
+  ctx.strokeStyle = "#9ca3af"; ctx.lineWidth = 1.2;
   ctx.beginPath(); ctx.moveTo(zeroX, pT); ctx.lineTo(zeroX, H - pB); ctx.stroke();
 
   top.forEach((it, idx) => {
-    const y = pT + idx * rowH + 3;
-    const bh = Math.max(10, rowH - 6);
+    const y = pT + idx * rowH + 6;
+    const bh = Math.max(16, rowH - 12);
     const bw = (Math.abs(it.score) / maxAbs) * halfW;
     const x = it.score >= 0 ? zeroX : zeroX - bw;
-    ctx.fillStyle = it.score >= 0 ? "#dc2626" : "#059669";
+
+    ctx.fillStyle = it.score >= 0 ? "#b91c1c" : "#166534";
     ctx.fillRect(x, y, bw, bh);
-    ctx.fillStyle = "#0f172a"; ctx.font = "11px Segoe UI, Arial"; ctx.textAlign = "right";
-    ctx.fillText(`${it.label} (${it.raw_val})`, pL - 8, y + bh - 2);
-    ctx.fillStyle = it.score >= 0 ? "#dc2626" : "#059669"; ctx.font = "bold 10.5px Segoe UI, Arial";
-    if (it.score >= 0) { ctx.textAlign = "left"; ctx.fillText("+" + it.score.toFixed(2), zeroX + bw + 4, y + bh - 2); }
-    else { ctx.textAlign = "right"; ctx.fillText(it.score.toFixed(2), zeroX - bw - 4, y + bh - 2); }
+
+    ctx.fillStyle = "#111827"; ctx.font = "13.5px Segoe UI, Arial"; ctx.textAlign = "right";
+    const valStr = Number.isInteger(it.raw_val) ? String(it.raw_val) : fmtDec(it.raw_val, 1);
+    ctx.fillText(`${it.label} (${valStr})`, pL - 12, y + bh - 4);
+
+    ctx.fillStyle = it.score >= 0 ? "#b91c1c" : "#166534";
+    ctx.font = "bold 13px Segoe UI, Arial";
+    const scoreStr = (it.score >= 0 ? "+" : "") + fmtDec(it.score, 2);
+    if (it.score >= 0) { ctx.textAlign = "left"; ctx.fillText(scoreStr, zeroX + bw + 6, y + bh - 4); }
+    else { ctx.textAlign = "right"; ctx.fillText(scoreStr, zeroX - bw - 6, y + bh - 4); }
   });
   ctx.textAlign = "left";
 }
 
 function updateMetrics(m) {
   if (!m) return;
-  document.getElementById("cm_tn").textContent = m.TN;
-  document.getElementById("cm_fp").textContent = m.FP;
-  document.getElementById("cm_fn").textContent = m.FN;
-  document.getElementById("cm_tp").textContent = m.TP;
-  document.getElementById("k_acc").textContent = m.accuracy + "%";
-  document.getElementById("k_prec").textContent = m.precision + "%";
-  document.getElementById("k_rec").textContent = m.recall + "%";
-  document.getElementById("k_f1").textContent = m.f1 + "%";
+  document.getElementById("cm_tn").textContent = fmtInt(m.TN);
+  document.getElementById("cm_fp").textContent = fmtInt(m.FP);
+  document.getElementById("cm_fn").textContent = fmtInt(m.FN);
+  document.getElementById("cm_tp").textContent = fmtInt(m.TP);
+  document.getElementById("k_acc").textContent = fmtDec(m.accuracy, 1) + "%";
+  document.getElementById("k_prec").textContent = fmtDec(m.precision, 1) + "%";
+  document.getElementById("k_rec").textContent = fmtDec(m.recall, 1) + "%";
+  document.getElementById("k_f1").textContent = fmtDec(m.f1, 1) + "%";
 }
 
+function drawAxisLabels(ctx, W, H, pL, pR, pT, pB, xLabel, yLabel) {
+  ctx.save();
+  ctx.fillStyle = "#374151";
+  ctx.font = "600 11.5px Segoe UI, Arial";
+  ctx.textAlign = "center";
+  if (xLabel) ctx.fillText(xLabel, pL + (W - pL - pR) / 2, H - 5);
+  if (yLabel) {
+    ctx.translate(14, pT + (H - pT - pB) / 2);
+    ctx.rotate(-Math.PI / 2);
+    ctx.fillText(yLabel, 0, 0);
+  }
+  ctx.restore();
+}
+
+/* Đồ thị Loss: thu hẹp trục Y theo vùng dữ liệu + ghi rõ tên 2 trục */
 function drawLossChart() {
-  const c = document.getElementById("lossCanvas"), ctx = c.getContext("2d");
-  const W = c.width, H = c.height, pL = 40, pR = 14, pT = 22, pB = 24;
-  ctx.clearRect(0, 0, W, H);
+  const c = document.getElementById("lossCanvas");
+  if (!c) return;
+  const { ctx, W, H } = setupHiDpi(c, 520, 245);
+  const pL = 68, pR = 16, pT = 26, pB = 42;
   const tr = lossData.train, va = lossData.val, n = tr.length;
   if (!n) return;
-  const maxY = Math.min(1.5, Math.max(...tr, ...va) * 1.08);
-  const xOf = (i) => pL + (i / Math.max(1, n - 1)) * (W - pL - pR);
-  const yOf = (v) => H - pB - (Math.min(maxY, v) / Math.max(0.01, maxY)) * (H - pT - pB);
 
-  ctx.strokeStyle = "#e2e8f0"; ctx.fillStyle = "#64748b"; ctx.font = "10.5px Segoe UI, Arial";
+  const allV = [...tr, ...va];
+  const minRaw = Math.min(...allV), maxRaw = Math.max(...allV);
+  const pad = Math.max(0.015, (maxRaw - minRaw) * 0.12);
+  const minY = Math.max(0, minRaw - pad);
+  const maxY = maxRaw + pad;
+  const spanY = Math.max(0.01, maxY - minY);
+
+  const xOf = (i) => pL + (i / Math.max(1, n - 1)) * (W - pL - pR);
+  const yOf = (v) => H - pB - ((v - minY) / spanY) * (H - pT - pB);
+
+  ctx.strokeStyle = "#e5e7eb"; ctx.fillStyle = "#4b5563"; ctx.font = "11px Segoe UI, Arial";
   for (let k = 0; k <= 4; k++) {
-    const val = (k / 4) * maxY, y = yOf(val);
+    const val = minY + (k / 4) * spanY, y = yOf(val);
     ctx.beginPath(); ctx.moveTo(pL, y); ctx.lineTo(W - pR, y); ctx.stroke();
-    ctx.fillText(val.toFixed(2), 5, y + 3);
+    ctx.textAlign = "right"; ctx.fillText(fmtDec(val, 3), pL - 6, y + 4);
   }
+  ctx.textAlign = "center";
+  [1, Math.round(n / 2), n].forEach((ep) => {
+    ctx.fillText(String(ep), xOf(ep - 1), H - pB + 15);
+  });
+
   const line = (arr, col) => {
     ctx.strokeStyle = col; ctx.lineWidth = 2; ctx.beginPath();
     arr.forEach((v, i) => (i === 0 ? ctx.moveTo(xOf(i), yOf(v)) : ctx.lineTo(xOf(i), yOf(v))));
     ctx.stroke();
   };
-  line(tr, "#0891b2"); line(va, "#dc2626");
+  line(tr, "#1f3a5f"); line(va, "#b91c1c");
   if (lossData.bestEpoch >= 1 && lossData.bestEpoch <= n) {
     const bx = xOf(lossData.bestEpoch - 1);
-    ctx.strokeStyle = "#059669"; ctx.setLineDash([4, 4]);
+    ctx.strokeStyle = "#166534"; ctx.setLineDash([4, 4]);
     ctx.beginPath(); ctx.moveTo(bx, pT); ctx.lineTo(bx, H - pB); ctx.stroke();
     ctx.setLineDash([]);
   }
-  ctx.fillStyle = "#0891b2"; ctx.fillText("— Train", pL + 4, 14);
-  ctx.fillStyle = "#dc2626"; ctx.fillText("— Val", pL + 66, 14);
-  ctx.fillStyle = "#059669"; ctx.fillText(`| Best: ${lossData.bestEpoch}`, pL + 118, 14);
+  ctx.textAlign = "left"; ctx.font = "11.5px Segoe UI, Arial";
+  ctx.fillStyle = "#1f3a5f"; ctx.fillText("— Train", pL + 4, 15);
+  ctx.fillStyle = "#b91c1c"; ctx.fillText("— Validation", pL + 68, 15);
+  ctx.fillStyle = "#166534"; ctx.fillText(`Epoch tốt nhất: ${lossData.bestEpoch}`, pL + 158, 15);
+  drawAxisLabels(ctx, W, H, pL, pR, pT, pB, "Vòng huấn luyện (Epoch)", "Hàm mất mát (BCE Loss)");
 }
 
 function onOptimizerChange() {
@@ -598,20 +793,19 @@ function onOptimizerChange() {
 function drawRocChart() {
   const c = document.getElementById("rocCanvas");
   if (!c || !rocData) return;
-  const ctx = c.getContext("2d");
-  const W = c.width, H = c.height, pL = 40, pR = 14, pT = 16, pB = 26;
-  ctx.clearRect(0, 0, W, H);
+  const { ctx, W, H } = setupHiDpi(c, 520, 270);
+  const pL = 62, pR = 16, pT = 16, pB = 42;
   const xOf = (v) => pL + v * (W - pL - pR);
   const yOf = (v) => H - pB - v * (H - pT - pB);
 
-  ctx.strokeStyle = "#e2e8f0"; ctx.fillStyle = "#64748b"; ctx.font = "10.5px Segoe UI, Arial";
+  ctx.strokeStyle = "#e5e7eb"; ctx.fillStyle = "#4b5563"; ctx.font = "11px Segoe UI, Arial";
   for (let k = 0; k <= 4; k++) {
     const val = k * 0.25, y = yOf(val), x = xOf(val);
     ctx.beginPath(); ctx.moveTo(pL, y); ctx.lineTo(W - pR, y); ctx.stroke();
-    ctx.textAlign = "right"; ctx.fillText(val.toFixed(2), pL - 5, y + 3);
-    ctx.textAlign = "center"; ctx.fillText(val.toFixed(2), x, H - pB + 14);
+    ctx.textAlign = "right"; ctx.fillText(fmtDec(val, 2), pL - 6, y + 4);
+    ctx.textAlign = "center"; ctx.fillText(fmtDec(val, 2), x, H - pB + 15);
   }
-  ctx.strokeStyle = "#94a3b8"; ctx.setLineDash([4, 4]); ctx.lineWidth = 1;
+  ctx.strokeStyle = "#9ca3af"; ctx.setLineDash([4, 4]); ctx.lineWidth = 1;
   ctx.beginPath(); ctx.moveTo(xOf(0), yOf(0)); ctx.lineTo(xOf(1), yOf(1)); ctx.stroke();
   ctx.setLineDash([]);
 
@@ -620,17 +814,18 @@ function drawRocChart() {
     curve.fpr.forEach((fx, i) => { const px = xOf(fx), py = yOf(curve.tpr[i]); if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py); });
     ctx.stroke();
   };
-  drawCurve(rocData.pla, "#94a3b8", 1.5);
-  drawCurve(rocData.mlp1, "#059669", 1.8);
-  drawCurve(rocData.mlp2, "#0891b2", 2.3);
+  drawCurve(rocData.pla, "#9ca3af", 1.5);
+  drawCurve(rocData.mlp1, "#166534", 1.8);
+  drawCurve(rocData.mlp2, "#1f3a5f", 2.3);
 
-  ctx.textAlign = "left"; ctx.font = "11px Segoe UI, Arial";
-  const lx = W - 196, ly = H - pB - 52;
-  ctx.fillStyle = "rgba(255,255,255,0.95)"; ctx.fillRect(lx - 6, ly - 13, 188, 56);
-  ctx.strokeStyle = "#e2e8f0"; ctx.strokeRect(lx - 6, ly - 13, 188, 56);
-  ctx.fillStyle = "#0891b2"; ctx.fillText(`MLP 2 lớp: ${(rocData.mlp2.auc*100).toFixed(1)}%`, lx, ly);
-  ctx.fillStyle = "#059669"; ctx.fillText(`MLP 1 lớp: ${(rocData.mlp1.auc*100).toFixed(1)}%`, lx, ly + 16);
-  ctx.fillStyle = "#64748b"; ctx.fillText(`PLA: ${(rocData.pla.auc*100).toFixed(1)}%`, lx, ly + 32);
+  ctx.textAlign = "left"; ctx.font = "11.5px Segoe UI, Arial";
+  const lx = W - 205, ly = H - pB - 54;
+  ctx.fillStyle = "rgba(255,255,255,0.96)"; ctx.fillRect(lx - 8, ly - 15, 195, 58);
+  ctx.strokeStyle = "#d1d5db"; ctx.strokeRect(lx - 8, ly - 15, 195, 58);
+  ctx.fillStyle = "#1f3a5f"; ctx.fillText(`MLP 2 lớp: ${fmtDec(rocData.mlp2.auc * 100, 1)}%`, lx, ly);
+  ctx.fillStyle = "#166534"; ctx.fillText(`MLP 1 lớp: ${fmtDec(rocData.mlp1.auc * 100, 1)}%`, lx, ly + 17);
+  ctx.fillStyle = "#6b7280"; ctx.fillText(`PLA: ${fmtDec(rocData.pla.auc * 100, 1)}%`, lx, ly + 34);
+  drawAxisLabels(ctx, W, H, pL, pR, pT, pB, "Tỷ lệ báo nhầm (FPR)", "Tỷ lệ phát hiện đúng (TPR)");
 }
 
 async function calcCostThreshold() {
@@ -646,7 +841,8 @@ async function calcCostThreshold() {
   costCurveData = d;
   document.getElementById("btn_apply_cost_thr").disabled = false;
   document.getElementById("cost_summary").innerHTML =
-    `Val θ* = <strong>${d.threshold.toFixed(2)}</strong> (Chi phí: ${d.expected_cost}) · Test: FN=${d.test_metrics.FN}, FP=${d.test_metrics.FP}, Recall=${d.test_metrics.recall}%, Acc=${d.test_metrics.accuracy}%`;
+    `Ngưỡng tối ưu trên Validation: <strong>${fmtDec(d.threshold, 2)}</strong> (chi phí trung bình ${fmtDec(d.expected_cost, 4)}). ` +
+    `Khi áp lên tập Test: FN = ${fmtInt(d.test_metrics.FN)}, FP = ${fmtInt(d.test_metrics.FP)}, Recall = ${fmtDec(d.test_metrics.recall, 1)}%, Accuracy = ${fmtDec(d.test_metrics.accuracy, 1)}%.`;
   drawCostChart(d);
 }
 
@@ -655,47 +851,48 @@ function applyCostThreshold() {
   document.getElementById("f_thr").value = costBestThreshold.toFixed(2);
   onThresholdChange();
   switchTab("tab-screen");
-  showToast(`Đã áp dụng θ = ${costBestThreshold.toFixed(2)}.`);
+  showToast(`Đã áp dụng ngưỡng ưu tiên khám ${fmtDec(costBestThreshold, 2)}.`);
 }
 
 function drawCostChart(d) {
   const c = document.getElementById("costCanvas");
   if (!c || !d || !d.curve) return;
-  const ctx = c.getContext("2d");
-  const W = c.width, H = c.height, pL = 44, pR = 14, pT = 18, pB = 26;
-  ctx.clearRect(0, 0, W, H);
+  const { ctx, W, H } = setupHiDpi(c, 520, 230);
+  const pL = 62, pR = 16, pT = 20, pB = 42;
   const pts = d.curve;
   const maxC = Math.max(0.05, ...pts.map((p) => p.cost)) * 1.1;
   const xOf = (th) => pL + ((th - 0.05) / 0.90) * (W - pL - pR);
   const yOf = (val) => H - pB - (val / maxC) * (H - pT - pB);
 
-  ctx.strokeStyle = "#e2e8f0"; ctx.fillStyle = "#64748b"; ctx.font = "10px Segoe UI, Arial";
+  ctx.strokeStyle = "#e5e7eb"; ctx.fillStyle = "#4b5563"; ctx.font = "11px Segoe UI, Arial";
   for (let k = 0; k <= 4; k++) {
     const val = (k / 4) * maxC, y = yOf(val);
     ctx.beginPath(); ctx.moveTo(pL, y); ctx.lineTo(W - pR, y); ctx.stroke();
-    ctx.textAlign = "right"; ctx.fillText(val.toFixed(2), pL - 5, y + 3);
+    ctx.textAlign = "right"; ctx.fillText(fmtDec(val, 2), pL - 6, y + 4);
   }
-  [0.05, 0.25, 0.5, 0.75, 0.95].forEach((t) => { ctx.textAlign = "center"; ctx.fillText(t.toFixed(2), xOf(t), H - pB + 14); });
+  [0.05, 0.25, 0.5, 0.75, 0.95].forEach((t) => { ctx.textAlign = "center"; ctx.fillText(fmtDec(t, 2), xOf(t), H - pB + 15); });
 
-  ctx.strokeStyle = "#0891b2"; ctx.lineWidth = 2.2; ctx.beginPath();
+  ctx.strokeStyle = "#1f3a5f"; ctx.lineWidth = 2.2; ctx.beginPath();
   pts.forEach((pt, i) => { const x = xOf(pt.threshold), y = yOf(pt.cost); if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y); });
   ctx.stroke();
 
   const bx = xOf(d.threshold), by = yOf(d.expected_cost);
-  ctx.fillStyle = "#dc2626"; ctx.beginPath(); ctx.arc(bx, by, 4.5, 0, Math.PI * 2); ctx.fill();
-  ctx.textAlign = "left"; ctx.fillText(`θ*=${d.threshold.toFixed(2)}`, Math.min(W - 60, bx + 7), Math.max(14, by - 5));
+  ctx.fillStyle = "#b91c1c"; ctx.beginPath(); ctx.arc(bx, by, 4.5, 0, Math.PI * 2); ctx.fill();
+  ctx.textAlign = "left"; ctx.font = "11.5px Segoe UI, Arial";
+  ctx.fillText(`Tối ưu: ${fmtDec(d.threshold, 2)}`, Math.min(W - 95, bx + 8), Math.max(15, by - 6));
+  drawAxisLabels(ctx, W, H, pL, pR, pT, pB, "Ngưỡng ưu tiên khám (θ)", "Chi phí trung bình / ca");
 }
 
 function renderTrainingHistory(rows) {
   const tb = document.getElementById("train_hist_tbody");
   if (!tb) return;
-  if (!rows || !rows.length) { tb.innerHTML = `<tr><td colspan="8" class="text-slate-400">Chưa có lịch sử</td></tr>`; return; }
+  if (!rows || !rows.length) { tb.innerHTML = `<tr><td colspan="8" class="muted">Chưa có lịch sử</td></tr>`; return; }
   tb.innerHTML = [...rows].reverse().map((r) => `
     <tr>
       <td><strong>${esc(r.version)}</strong></td><td>${esc(String(r.optimizer).toUpperCase())}</td>
-      <td>${r.lr}</td><td>${r.best_epoch}/${r.epochs_ran}</td>
-      <td><strong class="text-brand-700">${r.auc}%</strong></td><td>${r.f1}%</td>
-      <td>${r.brier}</td><td>${parseFloat(r.val_threshold).toFixed(2)}</td>
+      <td>${fmtDec(r.lr, 3)}</td><td>${r.best_epoch}/${r.epochs_ran}</td>
+      <td><strong>${fmtDec(r.auc, 1)}%</strong></td><td>${fmtDec(r.f1, 1)}%</td>
+      <td>${fmtDec(r.brier, 4)}</td><td>${fmtDec(r.val_threshold, 2)}</td>
     </tr>
   `).join("");
 }
@@ -704,24 +901,24 @@ async function runKFold() {
   const btn = document.getElementById("btn_kfold");
   const st = document.getElementById("kfold_status");
   btn.disabled = true; btn.textContent = "Đang chạy...";
-  st.textContent = "Đang chạy 5-Fold CV...";
+  st.textContent = "Đang chạy kiểm định chéo 5-Fold...";
   const res = await fetch("/api/kfold", { method: "POST" });
   const out = await res.json();
   document.getElementById("kfold_tbody").innerHTML = out.summary.map((s) => `
     <tr class="${s.highlight ? "row-hi" : ""}">
       <td style="text-align:left;">${esc(s.name)}</td>
-      <td><strong>${s.acc_mean}%</strong> ± ${s.acc_std}%</td>
-      <td>${s.f1_mean}% ± ${s.f1_std}%</td>
-      <td><strong class="text-brand-700">${s.auc_mean}%</strong> ± ${s.auc_std}%</td>
+      <td><strong>${fmtDec(s.acc_mean, 1)}%</strong> ± ${fmtDec(s.acc_std, 1)}%</td>
+      <td>${fmtDec(s.f1_mean, 1)}% ± ${fmtDec(s.f1_std, 1)}%</td>
+      <td><strong>${fmtDec(s.auc_mean, 1)}%</strong> ± ${fmtDec(s.auc_std, 1)}%</td>
     </tr>
   `).join("");
-  st.textContent = `Đã cập nhật (n = ${out.n_samples.toLocaleString()}).`;
+  st.textContent = `Đã cập nhật trên ${fmtInt(out.n_samples)} mẫu.`;
   btn.disabled = false; btn.textContent = "Chạy lại";
 }
 
 async function retrainModel() {
   const btn = document.getElementById("btn_retrain");
-  btn.disabled = true; btn.textContent = "Đang chạy...";
+  btn.disabled = true; btn.textContent = "Đang huấn luyện...";
   const res = await fetch("/api/retrain", {
     method: "POST", headers: { "Content-Type": "application/json" },
     body: JSON.stringify({
@@ -732,144 +929,166 @@ async function retrainModel() {
     }),
   });
   const out = await res.json();
-  btn.disabled = false; btn.textContent = "Chạy lại";
+  btn.disabled = false; btn.textContent = "Huấn luyện lại";
   if (!res.ok || out.ok === false) { showToast(out.error || "Tham số không hợp lệ.", true); return; }
 
   lossData = { train: out.train_losses, val: out.val_losses, bestEpoch: out.best_epoch };
   rocData = out.roc_curves;
   valBestThreshold = out.val_best_threshold;
-  trainingHistory = out.training_history || [];
-  ["lbl_model_ver", "sb_model_ver", "hdr_model_ver"].forEach((id) => { const el = document.getElementById(id); if (el) el.textContent = out.model_version; });
   document.getElementById("lbl_best_ep").textContent = `${out.best_epoch}/${out.epochs_ran}`;
   document.getElementById("lbl_grad").textContent = out.grad_check.max_error;
-  document.getElementById("lbl_brier").textContent = out.brier_score;
-  document.getElementById("lbl_val_thr").textContent = valBestThreshold.toFixed(2);
-  document.getElementById("btn_val_thr").textContent = `Val (${valBestThreshold.toFixed(2)})`;
+  document.getElementById("lbl_brier").textContent = fmtDec(out.brier_score, 4);
+  document.getElementById("lbl_val_thr").textContent = fmtDec(valBestThreshold, 2);
+  document.getElementById("btn_val_thr").textContent = `Dùng ngưỡng Validation (${fmtDec(valBestThreshold, 2)})`;
 
   document.getElementById("cmp_tbody").innerHTML = out.comparison.map((r) => `
     <tr class="${r.highlight ? "row-hi" : ""}">
       <td style="text-align:left;">${esc(r.name)}</td><td>${r.params}</td>
-      <td>${r.accuracy}%</td><td>${r.precision}%</td><td>${r.recall}%</td><td>${r.f1}%</td>
-      <td><strong class="text-brand-700">${r.auc}%</strong></td><td>${r.FN}</td>
+      <td>${fmtDec(r.accuracy, 1)}%</td><td>${fmtDec(r.precision, 1)}%</td><td>${fmtDec(r.recall, 1)}%</td><td>${fmtDec(r.f1, 1)}%</td>
+      <td><strong>${fmtDec(r.auc, 1)}%</strong></td><td>${r.FN}</td>
     </tr>
   `).join("");
-  renderTrainingHistory(trainingHistory);
   drawLossChart(); drawRocChart();
   if (costCurveData) await calcCostThreshold();
   await refreshPatients(true); await predictNow(false);
-  document.getElementById("rt_status").textContent = `Đã lưu ${out.model_version} (${out.optimizer.toUpperCase()}, Best ${out.best_epoch}/${out.epochs_ran}).`;
+  document.getElementById("rt_status").textContent = `Đã huấn luyện lại (${out.optimizer.toUpperCase()}, dừng ở epoch ${out.best_epoch}/${out.epochs_ran}).`;
 }
 
-/* EDA Charts */
+/* Màn 5: EDA (có tên thuộc tính tiếng Việt + tên trục đầy đủ + biểu đồ theo nhóm tuổi) */
 function drawAllEdaCharts() {
   if (!edaData) return;
-  drawClassChart(); drawCorrChart(); drawDistChart(); drawScatterChart();
-}
-
-function drawClassChart() {
-  const c = document.getElementById("classCanvas"), ctx = c.getContext("2d");
-  const W = c.width, H = c.height;
-  ctx.clearRect(0, 0, W, H);
-  const n0 = edaData.n_class_0, n1 = edaData.n_class_1, tot = edaData.n_total;
-  const cx = 135, cy = H / 2, rOut = 76, rIn = 42, a0 = (n0 / tot) * Math.PI * 2;
-
-  ctx.beginPath(); ctx.moveTo(cx, cy); ctx.arc(cx, cy, rOut, -Math.PI / 2, -Math.PI / 2 + a0); ctx.closePath(); ctx.fillStyle = "#059669"; ctx.fill();
-  ctx.beginPath(); ctx.moveTo(cx, cy); ctx.arc(cx, cy, rOut, -Math.PI / 2 + a0, -Math.PI / 2 + Math.PI * 2); ctx.closePath(); ctx.fillStyle = "#dc2626"; ctx.fill();
-  ctx.beginPath(); ctx.arc(cx, cy, rIn, 0, Math.PI * 2); ctx.fillStyle = "#ffffff"; ctx.fill();
-
-  ctx.fillStyle = "#0f172a"; ctx.textAlign = "center"; ctx.font = "bold 15px Segoe UI, Arial"; ctx.fillText(tot.toLocaleString(), cx, cy + 5);
-  ctx.textAlign = "left"; const lx = 240;
-  ctx.fillStyle = "#059669"; ctx.fillRect(lx, 78, 12, 12);
-  ctx.fillStyle = "#0f172a"; ctx.font = "12.5px Segoe UI, Arial"; ctx.fillText(`Khỏe (0): ${n0.toLocaleString()} (${edaData.pct_class_0}%)`, lx + 20, 89);
-  ctx.fillStyle = "#dc2626"; ctx.fillRect(lx, 122, 12, 12);
-  ctx.fillStyle = "#0f172a"; ctx.fillText(`Nguy cơ (1): ${n1.toLocaleString()} (${edaData.pct_class_1}%)`, lx + 20, 133);
+  drawCorrChart(); drawAgeRateChart(); drawDistChart(); drawScatterChart();
 }
 
 function drawCorrChart() {
-  const c = document.getElementById("corrCanvas"), ctx = c.getContext("2d");
-  const W = c.width, H = c.height;
-  ctx.clearRect(0, 0, W, H);
+  const c = document.getElementById("corrCanvas");
+  if (!c) return;
+  const { ctx, W, H } = setupHiDpi(c, 560, 310);
   const items = edaData.correlations;
-  const pL = 92, pR = 44, pT = 10, pB = 10, rowH = (H - pT - pB) / items.length;
+  const pL = 225, pR = 54, pT = 12, pB = 34, rowH = (H - pT - pB) / items.length;
   const maxC = Math.max(0.5, ...items.map((it) => Math.abs(it.corr)));
-  const zeroX = pL + (W - pL - pR) * 0.25, scale = (W - pL - pR) * 0.68 / maxC;
+  const zeroX = pL + (W - pL - pR) * 0.22, scale = (W - pL - pR) * 0.72 / maxC;
 
-  ctx.strokeStyle = "#cbd5e1"; ctx.lineWidth = 1;
+  ctx.strokeStyle = "#9ca3af"; ctx.lineWidth = 1;
   ctx.beginPath(); ctx.moveTo(zeroX, pT); ctx.lineTo(zeroX, H - pB); ctx.stroke();
 
   items.forEach((it, idx) => {
-    const y = pT + idx * rowH + 2, bh = Math.max(7, rowH - 5), bw = Math.abs(it.corr) * scale;
+    const y = pT + idx * rowH + 3, bh = Math.max(10, rowH - 6), bw = Math.abs(it.corr) * scale;
     const x = it.corr >= 0 ? zeroX : zeroX - bw;
-    ctx.fillStyle = it.corr >= 0 ? "#dc2626" : "#0891b2";
+    ctx.fillStyle = it.corr >= 0 ? "#b91c1c" : "#1f3a5f";
     ctx.fillRect(x, y, bw, bh);
-    ctx.fillStyle = "#0f172a"; ctx.font = "10.5px Segoe UI, Arial"; ctx.textAlign = "right";
-    ctx.fillText(it.code, pL - 6, y + bh - 1);
-    ctx.fillStyle = "#64748b";
-    if (it.corr >= 0) { ctx.textAlign = "left"; ctx.fillText("+" + it.corr.toFixed(2), zeroX + bw + 4, y + bh - 1); }
-    else { ctx.textAlign = "right"; ctx.fillText(it.corr.toFixed(2), zeroX - bw - 4, y + bh - 1); }
+    ctx.fillStyle = "#111827"; ctx.font = "11.5px Segoe UI, Arial"; ctx.textAlign = "right";
+    ctx.fillText(`${it.label} (${it.code})`, pL - 8, y + bh - 2);
+    ctx.fillStyle = "#374151"; ctx.font = "600 11px Segoe UI, Arial";
+    const s = (it.corr >= 0 ? "+" : "") + fmtDec(it.corr, 2);
+    if (it.corr >= 0) { ctx.textAlign = "left"; ctx.fillText(s, zeroX + bw + 5, y + bh - 2); }
+    else { ctx.textAlign = "right"; ctx.fillText(s, zeroX - bw - 5, y + bh - 2); }
   });
-  ctx.textAlign = "left";
+  drawAxisLabels(ctx, W, H, pL, pR, pT, pB, "Hệ số tương quan Pearson (r)", "");
+}
+
+function drawAgeRateChart() {
+  const c = document.getElementById("ageRateCanvas");
+  if (!c || !edaData.age_group_rates) return;
+  const { ctx, W, H } = setupHiDpi(c, 560, 310);
+  const items = edaData.age_group_rates;
+  const pL = 62, pR = 16, pT = 22, pB = 46;
+  const slotW = (W - pL - pR) / items.length;
+  const barW = Math.min(54, slotW * 0.56);
+
+  ctx.strokeStyle = "#e5e7eb"; ctx.fillStyle = "#4b5563"; ctx.font = "11px Segoe UI, Arial";
+  for (let k = 0; k <= 4; k++) {
+    const val = k * 25, y = H - pB - (val / 100) * (H - pT - pB);
+    ctx.beginPath(); ctx.moveTo(pL, y); ctx.lineTo(W - pR, y); ctx.stroke();
+    ctx.textAlign = "right"; ctx.fillText(val + "%", pL - 6, y + 4);
+  }
+
+  items.forEach((it, i) => {
+    const cx = pL + i * slotW + slotW / 2;
+    const bh = (it.rate / 100) * (H - pT - pB);
+    const y = H - pB - bh;
+    ctx.fillStyle = it.rate >= 50 ? "#b91c1c" : "#1f3a5f";
+    ctx.fillRect(cx - barW / 2, y, barW, bh);
+
+    ctx.fillStyle = "#111827"; ctx.font = "600 11.5px Segoe UI, Arial"; ctx.textAlign = "center";
+    ctx.fillText(fmtDec(it.rate, 1) + "%", cx, y - 5);
+    ctx.fillStyle = "#374151"; ctx.font = "11.5px Segoe UI, Arial";
+    ctx.fillText(it.group, cx, H - pB + 16);
+  });
+  drawAxisLabels(ctx, W, H, pL, pR, pT, pB, "Nhóm tuổi (năm)", "Tỷ lệ có bệnh tim (%)");
 }
 
 function drawDistChart() {
   const code = document.getElementById("eda_dist_select").value;
   const dist = edaData.distributions[code];
+  const meta = (edaData.feature_stats || []).find((s) => s.code === code);
   if (!dist) return;
-  const c = document.getElementById("distCanvas"), ctx = c.getContext("2d");
-  const W = c.width, H = c.height, pL = 46, pR = 12, pT = 22, pB = 34;
-  ctx.clearRect(0, 0, W, H);
+  const c = document.getElementById("distCanvas");
+  if (!c) return;
+  const { ctx, W, H } = setupHiDpi(c, 560, 285);
+  const pL = 68, pR = 14, pT = 24, pB = 48;
   const n = dist.bins.length, maxC = Math.max(1, ...dist.count_0, ...dist.count_1);
-  const groupW = (W - pL - pR) / n, barW = Math.min(20, (groupW - 8) / 2);
+  const groupW = (W - pL - pR) / n, barW = Math.min(22, (groupW - 8) / 2);
 
-  ctx.strokeStyle = "#e2e8f0"; ctx.fillStyle = "#64748b"; ctx.font = "10px Segoe UI, Arial"; ctx.textAlign = "right";
+  ctx.strokeStyle = "#e5e7eb"; ctx.fillStyle = "#4b5563"; ctx.font = "11px Segoe UI, Arial"; ctx.textAlign = "right";
   for (let k = 0; k <= 4; k++) {
     const val = Math.round((k / 4) * maxC), y = H - pB - (val / maxC) * (H - pT - pB);
     ctx.beginPath(); ctx.moveTo(pL, y); ctx.lineTo(W - pR, y); ctx.stroke();
-    ctx.fillText(val.toLocaleString(), pL - 4, y + 3);
+    ctx.fillText(fmtInt(val), pL - 5, y + 4);
   }
   for (let i = 0; i < n; i++) {
     const gx = pL + i * groupW + groupW / 2;
     const h0 = (dist.count_0[i] / maxC) * (H - pT - pB), h1 = (dist.count_1[i] / maxC) * (H - pT - pB);
-    ctx.fillStyle = "#059669"; ctx.fillRect(gx - barW - 1, H - pB - h0, barW, h0);
-    ctx.fillStyle = "#dc2626"; ctx.fillRect(gx + 1, H - pB - h1, barW, h1);
-    ctx.fillStyle = "#334155"; ctx.font = "10px Segoe UI, Arial"; ctx.textAlign = "center";
-    const lbl = dist.bins[i].length > 10 ? dist.bins[i].slice(0, 9) + "…" : dist.bins[i];
-    ctx.fillText(lbl, gx, H - pB + 14);
+    ctx.fillStyle = "#166534"; ctx.fillRect(gx - barW - 1, H - pB - h0, barW, h0);
+    ctx.fillStyle = "#b91c1c"; ctx.fillRect(gx + 1, H - pB - h1, barW, h1);
+    ctx.fillStyle = "#374151"; ctx.font = "10.5px Segoe UI, Arial"; ctx.textAlign = "center";
+    const lbl = dist.bins[i].length > 11 ? dist.bins[i].slice(0, 10) + "…" : dist.bins[i];
+    ctx.fillText(lbl, gx, H - pB + 15);
   }
-  ctx.textAlign = "left"; ctx.font = "10.5px Segoe UI, Arial";
-  ctx.fillStyle = "#059669"; ctx.fillText("■ Khỏe (0)", pL + 4, 14);
-  ctx.fillStyle = "#dc2626"; ctx.fillText("■ Nguy cơ (1)", pL + 84, 14);
+  ctx.textAlign = "left"; ctx.font = "11.5px Segoe UI, Arial";
+  ctx.fillStyle = "#166534"; ctx.fillText("■ Không bệnh (0)", pL + 4, 15);
+  ctx.fillStyle = "#b91c1c"; ctx.fillText("■ Có bệnh (1)", pL + 118, 15);
+  const xTitle = meta ? `${meta.label} (${meta.unit})` : code;
+  drawAxisLabels(ctx, W, H, pL, pR, pT, pB, xTitle, "Số hồ sơ");
 }
 
 function drawScatterChart() {
   const xCode = document.getElementById("eda_x_select").value;
   const yCode = document.getElementById("eda_y_select").value;
+  const metaX = (edaData.feature_stats || []).find((s) => s.code === xCode);
+  const metaY = (edaData.feature_stats || []).find((s) => s.code === yCode);
   const sc = edaData.scatter, xs = sc[xCode], ys = sc[yCode], labs = sc.y;
   if (!xs || !ys) return;
-  const c = document.getElementById("scatterCanvas"), ctx = c.getContext("2d");
-  const W = c.width, H = c.height, pL = 42, pR = 14, pT = 22, pB = 28;
-  ctx.clearRect(0, 0, W, H);
+  const c = document.getElementById("scatterCanvas");
+  if (!c) return;
+  const { ctx, W, H } = setupHiDpi(c, 560, 285);
+  const pL = 62, pR = 16, pT = 24, pB = 44;
   const minX = Math.min(...xs), maxX = Math.max(...xs), minY = Math.min(...ys), maxY = Math.max(...ys);
   const spanX = Math.max(1e-6, maxX - minX), spanY = Math.max(1e-6, maxY - minY);
   const xOf = (v) => pL + ((v - minX) / spanX) * (W - pL - pR);
   const yOf = (v) => H - pB - ((v - minY) / spanY) * (H - pT - pB);
 
-  ctx.strokeStyle = "#e2e8f0"; ctx.fillStyle = "#64748b"; ctx.font = "10px Segoe UI, Arial";
+  ctx.strokeStyle = "#e5e7eb"; ctx.fillStyle = "#4b5563"; ctx.font = "11px Segoe UI, Arial";
   for (let k = 0; k <= 4; k++) {
     const vy = minY + (k / 4) * spanY, y = yOf(vy);
     ctx.beginPath(); ctx.moveTo(pL, y); ctx.lineTo(W - pR, y); ctx.stroke();
-    ctx.textAlign = "right"; ctx.fillText(vy.toFixed(0), pL - 4, y + 3);
+    ctx.textAlign = "right"; ctx.fillText(fmtDec(vy, 0), pL - 5, y + 4);
     const vx = minX + (k / 4) * spanX, x = xOf(vx);
-    ctx.textAlign = "center"; ctx.fillText(vx.toFixed(0), x, H - pB + 14);
+    ctx.textAlign = "center"; ctx.fillText(fmtDec(vx, 0), x, H - pB + 15);
   }
   for (let i = 0; i < labs.length; i++) {
-    ctx.beginPath(); ctx.arc(xOf(xs[i]), yOf(ys[i]), 2.8, 0, Math.PI * 2);
-    ctx.fillStyle = labs[i] === 1 ? "rgba(220, 38, 38, 0.65)" : "rgba(5, 150, 105, 0.65)";
+    ctx.beginPath(); ctx.arc(xOf(xs[i]), yOf(ys[i]), 3.0, 0, Math.PI * 2);
+    ctx.fillStyle = labs[i] === 1 ? "rgba(185, 28, 28, 0.62)" : "rgba(22, 101, 52, 0.62)";
     ctx.fill();
   }
-  ctx.textAlign = "left"; ctx.font = "10.5px Segoe UI, Arial";
-  ctx.fillStyle = "#059669"; ctx.fillText("● Khỏe (0)", pL + 4, 14);
-  ctx.fillStyle = "#dc2626"; ctx.fillText("● Nguy cơ (1)", pL + 84, 14);
+  ctx.textAlign = "left"; ctx.font = "11.5px Segoe UI, Arial";
+  ctx.fillStyle = "#166534"; ctx.fillText("● Không bệnh (0)", pL + 4, 15);
+  ctx.fillStyle = "#b91c1c"; ctx.fillText("● Có bệnh (1)", pL + 122, 15);
+  drawAxisLabels(
+    ctx, W, H, pL, pR, pT, pB,
+    metaX ? `${metaX.label} (${metaX.unit})` : xCode,
+    metaY ? `${metaY.label} (${metaY.unit})` : yCode
+  );
 }
 
 window.addEventListener("DOMContentLoaded", async () => {

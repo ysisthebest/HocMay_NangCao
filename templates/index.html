@@ -3,216 +3,163 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>CardioScreen 70K</title>
-  <script src="/static/tailwindcss.js"></script>
-  <script>
-    tailwind.config = {
-      theme: {
-        extend: {
-          colors: {
-            brand: { 50: '#ecfeff', 100: '#cffafe', 500: '#0891b2', 600: '#0e7490', 700: '#155e75' }
-          }
-        }
-      }
-    };
-  </script>
+  <title>Sàng lọc nguy cơ tim mạch</title>
   <link rel="stylesheet" href="/static/style.css" />
 </head>
-<body class="bg-slate-50 text-slate-900 antialiased">
-
-  <div class="app-shell flex min-h-screen">
-    <!-- SIDEBAR -->
-    <aside class="w-60 shrink-0 bg-white border-r border-slate-200 hidden lg:flex flex-col justify-between">
-      <div>
-        <div class="h-16 px-5 flex items-center gap-2.5 border-b border-slate-100">
-          <div class="w-8 h-8 rounded-lg bg-brand-500 flex items-center justify-center text-white">
-            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.4" viewBox="0 0 24 24">
-              <path stroke-linecap="round" stroke-linejoin="round" d="M4.318 6.318a4.5 4.5 0 000 6.364L12 20.364l7.682-7.682a4.5 4.5 0 00-6.364-6.364L12 7.636l-1.318-1.318a4.5 4.5 0 00-6.364 0z"/>
-            </svg>
-          </div>
-          <span class="text-[15.5px] font-bold tracking-tight text-slate-900">CardioScreen</span>
-        </div>
-
-        <div class="px-3 py-4">
-          <div class="px-3 mb-2 text-[10.5px] font-semibold uppercase tracking-wider text-slate-400">Quy trình khám</div>
-          <nav class="space-y-1">
-            <button class="nav-item tab-btn active" data-tab="tab-screen" onclick="switchTab('tab-screen')">
-              <span class="w-5 h-5 rounded-md bg-brand-50 text-brand-600 text-[11px] font-bold flex items-center justify-center">1</span>
-              <span>Sàng lọc</span>
-            </button>
-            <button class="nav-item tab-btn" data-tab="tab-whatif" onclick="switchTab('tab-whatif')">
-              <span class="w-5 h-5 rounded-md bg-slate-100 text-slate-600 text-[11px] font-bold flex items-center justify-center">2</span>
-              <span>Mô phỏng What-if</span>
-            </button>
-            <button class="nav-item tab-btn" data-tab="tab-history" onclick="switchTab('tab-history')">
-              <span class="w-5 h-5 rounded-md bg-slate-100 text-slate-600 text-[11px] font-bold flex items-center justify-center">3</span>
-              <span>Khám &amp; Lịch sử</span>
-            </button>
-          </nav>
-
-          <div class="px-3 mt-6 mb-2 text-[10.5px] font-semibold uppercase tracking-wider text-slate-400">Phân tích</div>
-          <nav class="space-y-1">
-            <button class="nav-item tab-btn" data-tab="tab-eval" onclick="switchTab('tab-eval')">
-              <span class="w-5 h-5 rounded-md bg-slate-100 text-slate-600 text-[11px] font-bold flex items-center justify-center">4</span>
-              <span>Đánh giá mô hình</span>
-            </button>
-            <button class="nav-item tab-btn" data-tab="tab-eda" onclick="switchTab('tab-eda')">
-              <span class="w-5 h-5 rounded-md bg-slate-100 text-slate-600 text-[11px] font-bold flex items-center justify-center">5</span>
-              <span>Dữ liệu 70K</span>
-            </button>
-          </nav>
-
-          <div class="mt-6 px-1 space-y-2">
-            <button type="button" onclick="openNewPatientModal()" class="w-full py-2 px-3 rounded-xl bg-brand-500 hover:bg-brand-600 text-white text-[13px] font-medium transition">+ Hồ sơ mới</button>
-            <button type="button" onclick="exportCsv()" class="w-full py-2 px-3 rounded-xl bg-white hover:bg-slate-50 border border-slate-200 text-slate-700 text-[13px] font-medium transition">Xuất CSV</button>
-          </div>
-        </div>
+<body>
+  <div class="app-shell">
+    <!-- Thanh điều hướng trái có màu sắc & hiệu ứng nổi bật -->
+    <aside class="sidebar">
+      <div class="sidebar-brand">
+        <span class="brand-dot">
+          <svg width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.4" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M4.318 6.318a4.5 4.5 0 000 6.364L12 20.364l7.682-7.682a4.5 4.5 0 00-6.364-6.364L12 7.636l-1.318-1.318a4.5 4.5 0 00-6.364 0z"/>
+          </svg>
+        </span>
+        <span>Sàng lọc tim mạch</span>
       </div>
-
-      <div class="p-3.5">
-        <div class="rounded-xl bg-slate-50 border border-slate-200 p-3 text-[11.5px] text-slate-600 space-y-1">
-          <div class="flex items-center justify-between">
-            <span class="font-semibold text-slate-900">MLP 13→16→8→1</span>
-            <span class="px-1.5 py-0.5 rounded bg-brand-50 text-brand-600 font-semibold" id="sb_model_ver">{{ summary.model_version }}</span>
-          </div>
-          <div>{{ "{:,}".format(summary.n_clean) }} mẫu · Offline</div>
+      <div class="sidebar-body">
+        <div class="nav-group">
+          <div class="nav-group-title">Khám bệnh</div>
+          <button class="nav-item tab-btn active" data-tab="tab-screen" onclick="switchTab('tab-screen')">
+            <svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2"/></svg>
+            <span>Sàng lọc</span>
+          </button>
+          <button class="nav-item tab-btn" data-tab="tab-whatif" onclick="switchTab('tab-whatif')">
+            <svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 6V4m0 2a2 2 0 100 4m0-4a2 2 0 110 4m-6 8a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4m6 6v10m6-2a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4"/></svg>
+            <span>Thử thay đổi chỉ số</span>
+          </button>
+          <button class="nav-item tab-btn" data-tab="tab-history" onclick="switchTab('tab-history')">
+            <svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"/></svg>
+            <span>Ghi chú và lịch sử</span>
+          </button>
+        </div>
+        <div class="nav-group">
+          <div class="nav-group-title">Về mô hình</div>
+          <button class="nav-item tab-btn" data-tab="tab-eval" onclick="switchTab('tab-eval')">
+            <svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z"/></svg>
+            <span>Đánh giá mô hình</span>
+          </button>
+          <button class="nav-item tab-btn" data-tab="tab-eda" onclick="switchTab('tab-eda')">
+            <svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 7v10c0 2.21 3.582 4 8 4s8-1.79 8-4V7M4 7c0 2.21 3.582 4 8 4s8-1.79 8-4M4 7c0-2.21 3.582-4 8-4s8 1.79 8 4"/></svg>
+            <span>Dữ liệu huấn luyện</span>
+          </button>
         </div>
       </div>
     </aside>
 
-    <!-- MAIN -->
-    <div class="flex-1 flex flex-col min-w-0">
-      <header class="h-16 bg-white border-b border-slate-200 px-6 flex items-center justify-between gap-4 sticky top-0 z-30">
-        <div class="flex items-center gap-3">
-          <h1 id="page_heading" class="text-[16px] font-semibold text-slate-900">Sàng lọc</h1>
-          <span id="hdr_active_patient" class="hidden sm:inline-flex items-center px-2.5 py-1 rounded-lg bg-brand-50 text-brand-700 text-[12px] font-medium">--</span>
-        </div>
-
-        <div class="flex items-center gap-2.5">
-          <div class="hidden md:flex items-center gap-2 px-3 py-1.5 rounded-lg bg-slate-50 border border-slate-200 text-[12px] text-slate-600">
-            <span class="w-2 h-2 rounded-full bg-emerald-500"></span>
-            <strong id="hdr_model_ver" class="text-slate-900">{{ summary.model_version }}</strong>
-            <span class="text-slate-300">|</span>
-            <span>θ = <strong id="hdr_thr" class="text-brand-600">0.50</strong></span>
-          </div>
-          <button type="button" onclick="printScreeningSheet()" class="px-3 py-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-[12.5px] font-medium text-slate-700 transition">In phiếu A4</button>
-          <a href="/download_sample" class="px-3 py-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-[12.5px] font-medium text-slate-700 transition">CSV mẫu</a>
-        </div>
+    <div class="main-wrap">
+      <header class="topbar">
+        <h1 id="page_heading">Sàng lọc</h1>
       </header>
 
-      <div class="flex lg:hidden gap-1 px-4 py-2 bg-white border-b border-slate-200 overflow-x-auto">
-        <button class="px-2.5 py-1 rounded-lg text-xs font-semibold bg-brand-50 text-brand-600 shrink-0" onclick="switchTab('tab-screen')">1. Sàng lọc</button>
-        <button class="px-2.5 py-1 rounded-lg text-xs font-medium text-slate-600 shrink-0" onclick="switchTab('tab-whatif')">2. What-if</button>
-        <button class="px-2.5 py-1 rounded-lg text-xs font-medium text-slate-600 shrink-0" onclick="switchTab('tab-history')">3. Lịch sử</button>
-        <button class="px-2.5 py-1 rounded-lg text-xs font-medium text-slate-600 shrink-0" onclick="switchTab('tab-eval')">4. Đánh giá</button>
-        <button class="px-2.5 py-1 rounded-lg text-xs font-medium text-slate-600 shrink-0" onclick="switchTab('tab-eda')">5. Dữ liệu</button>
+      <div class="mobile-nav">
+        <button class="pill-btn" onclick="switchTab('tab-screen')">Sàng lọc</button>
+        <button class="pill-btn" onclick="switchTab('tab-whatif')">Thử thay đổi</button>
+        <button class="pill-btn" onclick="switchTab('tab-history')">Ghi chú</button>
+        <button class="pill-btn" onclick="switchTab('tab-eval')">Đánh giá</button>
+        <button class="pill-btn" onclick="switchTab('tab-eda')">Dữ liệu</button>
       </div>
 
-      <main class="p-6 max-w-[1380px] w-full mx-auto">
-
-        <!-- ==================== VIEW 1: SÀNG LỌC ==================== -->
+      <main class="content">
+        <!-- ==================== 1. SÀNG LỌC ==================== -->
         <section id="tab-screen" class="tab-pane active">
-          <div class="grid grid-cols-2 xl:grid-cols-4 gap-4 mb-5">
-            <div class="bg-white rounded-2xl border border-slate-200 p-4 flex items-center justify-between shadow-sm">
-              <div><div class="text-[12px] text-slate-500">Hồ sơ</div><div id="kpi_total" class="text-2xl font-bold text-slate-900 mt-0.5">--</div></div>
-              <div class="w-10 h-10 rounded-xl bg-brand-50 text-brand-600 flex items-center justify-center"><svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0z"/></svg></div>
-            </div>
-            <div class="bg-white rounded-2xl border border-slate-200 p-4 flex items-center justify-between shadow-sm">
-              <div><div class="text-[12px] text-slate-500">Nguy cơ cao</div><div id="kpi_high" class="text-2xl font-bold text-red-600 mt-0.5">--</div></div>
-              <div class="w-10 h-10 rounded-xl bg-red-50 text-red-600 flex items-center justify-center"><svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"/></svg></div>
-            </div>
-            <div class="bg-white rounded-2xl border border-slate-200 p-4 flex items-center justify-between shadow-sm">
-              <div><div class="text-[12px] text-slate-500">Theo dõi</div><div id="kpi_med" class="text-2xl font-bold text-amber-600 mt-0.5">--</div></div>
-              <div class="w-10 h-10 rounded-xl bg-amber-50 text-amber-600 flex items-center justify-center"><svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/><path stroke-linecap="round" stroke-linejoin="round" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"/></svg></div>
-            </div>
-            <div class="bg-white rounded-2xl border border-slate-200 p-4 flex items-center justify-between shadow-sm">
-              <div><div class="text-[12px] text-slate-500">Chờ khám</div><div id="kpi_wait" class="text-2xl font-bold text-emerald-600 mt-0.5">--</div></div>
-              <div class="w-10 h-10 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center"><svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/></svg></div>
+          <!-- Một dòng tóm tắt + Ngưỡng ưu tiên khám -->
+          <div class="summary-bar">
+            <div id="summary_line">Đang tải danh sách hồ sơ...</div>
+            <div class="thr-control">
+              <label for="f_thr">Ngưỡng ưu tiên khám: <strong id="lbl_thr">0,50</strong></label>
+              <input type="range" id="f_thr" min="0.10" max="0.90" step="0.05" value="0.50" oninput="onThresholdChange()" />
+              <button type="button" id="btn_val_thr" class="btn-outline" style="height:28px;font-size:12px;" onclick="applyValThreshold()">Dùng ngưỡng Validation ({{ ('%.2f'|format(summary.val_best_threshold)).replace('.', ',') }})</button>
+              <button type="button" class="btn-outline" style="height:28px;font-size:12px;" onclick="exportCsv()">Xuất CSV</button>
             </div>
           </div>
 
-          <div class="grid grid-cols-1 xl:grid-cols-12 gap-5 items-start">
-            <div class="xl:col-span-5 bg-white rounded-2xl border border-slate-200 p-5 shadow-sm">
-              <div class="flex items-center justify-between gap-2 mb-3">
-                <h2 class="text-[15px] font-semibold text-slate-900">Danh sách chờ</h2>
-                <div class="flex items-center gap-1.5">
-                  <label class="px-2.5 py-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-[12px] font-medium text-slate-700 cursor-pointer transition">
-                    Nhập CSV
-                    <input type="file" id="csv_file" accept=".csv" class="hidden" onchange="uploadCsv()" />
-                  </label>
-                  <button type="button" onclick="openNewPatientModal()" class="px-3 py-1.5 rounded-lg bg-brand-500 hover:bg-brand-600 text-white text-[12px] font-medium transition">+ Thêm</button>
-                </div>
+          <div class="screen-grid">
+            <!-- Cột trái: Danh sách hồ sơ -->
+            <div class="panel" style="margin-bottom:0;">
+              <div class="panel-head">
+                <h2>Danh sách bệnh nhân</h2>
+                <button type="button" class="btn" onclick="openNewPatientModal()">Thêm hồ sơ</button>
               </div>
 
-              <div class="flex items-center gap-2 mb-2.5">
-                <input type="text" id="search_input" placeholder="Tìm mã BN, họ tên..." oninput="renderPatientTable()" class="flex-1 h-9 px-3 rounded-xl border border-slate-200 text-[13px] focus:outline-none focus:border-brand-500" />
-                <select id="status_filter" onchange="renderPatientTable()" class="h-9 px-2.5 rounded-xl border border-slate-200 text-[12px] bg-white text-slate-700">
-                  <option value="all">Trạng thái</option>
+              <!-- Nhập CSV + link file mẫu đặt chung 1 chỗ (C6) -->
+              <div class="row-gap" style="margin-bottom:10px; padding-bottom:10px; border-bottom:1px solid #e5e7eb;">
+                <label class="btn-outline" style="height:30px;font-size:12.5px;">
+                  Nhập CSV
+                  <input type="file" id="csv_file" accept=".csv" class="hidden" onchange="uploadCsv()" />
+                </label>
+                <a href="/download_sample" class="muted" style="text-decoration:underline;">Tải file CSV mẫu</a>
+              </div>
+
+              <!-- Tìm kiếm & lọc -->
+              <div class="row-gap" style="margin-bottom:8px;">
+                <input type="text" id="search_input" class="input" style="flex:1; min-width:150px;" placeholder="Tìm theo mã BN hoặc họ tên..." oninput="renderPatientTable()" />
+                <select id="status_filter" class="select" onchange="renderPatientTable()">
+                  <option value="all">Tất cả trạng thái</option>
                   {% for st in statuses %}<option value="{{ st }}">{{ st }}</option>{% endfor %}
                 </select>
               </div>
 
-              <div class="filter-bar flex items-center gap-1.5 mb-3">
+              <div class="filter-bar row-gap" style="margin-bottom:10px;">
                 <button type="button" class="pill-btn active" data-tier="all" onclick="setTierFilter('all', this)">Tất cả</button>
-                <button type="button" class="pill-btn" data-tier="high" onclick="setTierFilter('high', this)">Cao</button>
-                <button type="button" class="pill-btn" data-tier="medium" onclick="setTierFilter('medium', this)">Theo dõi</button>
-                <button type="button" class="pill-btn" data-tier="low" onclick="setTierFilter('low', this)">Thấp</button>
+                <button type="button" class="pill-btn" data-tier="high" onclick="setTierFilter('high', this)">Ưu tiên khám</button>
+                <button type="button" class="pill-btn" data-tier="medium" onclick="setTierFilter('medium', this)">Cần theo dõi</button>
+                <button type="button" class="pill-btn" data-tier="low" onclick="setTierFilter('low', this)">Nguy cơ thấp</button>
               </div>
 
-              <div class="overflow-x-auto max-h-[500px] overflow-y-auto thin-scroll rounded-xl border border-slate-100">
-                <table class="ta-table" id="patient_tbl">
-                  <thead><tr><th>Mã BN</th><th style="text-align:left;">Họ tên</th><th>T/G</th><th>%</th><th>Mức</th><th>TT</th></tr></thead>
+              <div class="list-scroll">
+                <table class="tbl" id="patient_tbl">
+                  <thead>
+                    <tr>
+                      <th>Mã BN</th>
+                      <th style="text-align:left;">Họ tên</th>
+                      <th>Tuổi, giới</th>
+                      <th>Điểm</th>
+                      <th>Mức ưu tiên</th>
+                      <th>Trạng thái</th>
+                    </tr>
+                  </thead>
                   <tbody id="csv_tbody"></tbody>
                 </table>
               </div>
             </div>
 
-            <div class="xl:col-span-7">
-              <div id="empty_detail_state" class="hidden bg-white rounded-2xl border border-dashed border-slate-300 p-12 text-center">
-                <div class="text-[15px] font-semibold text-slate-800 mb-3">Chưa có hồ sơ bệnh nhân</div>
-                <button type="button" onclick="openNewPatientModal()" class="px-4 py-2 rounded-xl bg-brand-500 hover:bg-brand-600 text-white text-[13px] font-medium">+ Thêm hồ sơ mới</button>
+            <!-- Cột phải: Kết quả sàng lọc & biểu đồ yếu tố ảnh hưởng rộng toàn khung (C1) -->
+            <div>
+              <div id="empty_detail_state" class="panel hidden" style="text-align:center; padding:42px 20px;">
+                <div style="font-weight:600; margin-bottom:10px;">Chưa có hồ sơ bệnh nhân nào</div>
+                <button type="button" class="btn" onclick="openNewPatientModal()">Thêm hồ sơ</button>
               </div>
 
-              <div id="detail_cards_wrap" class="space-y-5">
-                <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm">
-                  <div class="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-slate-100">
+              <div id="detail_cards_wrap">
+                <div class="panel">
+                  <div id="viewing_patient_banner" class="viewing-tag">Đang xem: Chưa chọn hồ sơ</div>
+                  <div class="panel-head">
                     <div>
-                      <div id="current_patient_title" class="text-[17px] font-bold text-slate-900">--</div>
-                      <div id="res_derived" class="text-[12.5px] text-slate-500 mt-0.5">BMI: -- · Hiệu áp: --</div>
+                      <h2 id="current_patient_title">Chưa chọn hồ sơ</h2>
+                      <div id="res_derived" class="muted">BMI: --, huyết áp: --</div>
                     </div>
-                    <div class="flex items-center gap-2">
-                      <button type="button" onclick="switchTab('tab-whatif')" class="px-3 py-1.5 rounded-xl bg-brand-50 hover:bg-brand-100 text-brand-700 text-[12.5px] font-semibold transition">What-if →</button>
-                      <button type="button" onclick="switchTab('tab-history')" class="px-3 py-1.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-[12.5px] font-medium text-slate-700 transition">Ghi chú</button>
-                      <button type="button" onclick="deleteCurrentPatient()" class="px-2.5 py-1.5 rounded-xl border border-red-200 bg-red-50 hover:bg-red-100 text-[12.5px] font-medium text-red-700 transition">Xóa</button>
+                    <div class="row-gap">
+                      <button type="button" class="btn-outline" onclick="openParamsModal()">Xem thông số</button>
+                      <button type="button" class="btn-outline" onclick="switchTab('tab-whatif')">Thử thay đổi chỉ số</button>
+                      <button type="button" class="btn-outline" onclick="switchTab('tab-history')">Ghi chú</button>
+                      <button type="button" class="btn" onclick="printScreeningSheet()">In phiếu A4</button>
                     </div>
                   </div>
 
-                  <div class="flex flex-wrap items-center justify-between gap-4 py-5 border-b border-slate-100">
-                    <div class="flex items-center gap-3.5">
-                      <div id="res_prob" class="text-4xl font-bold tracking-tight text-slate-900">--%</div>
-                      <div>
-                        <div><span id="res_badge" class="tag-ok">--</span></div>
-                        <div id="res_formula" class="text-[11.5px] text-slate-500 mt-1">θ = 0.50</div>
-                      </div>
-                    </div>
-                    <div class="flex items-center gap-2.5 flex-wrap">
-                      <label for="f_thr" class="text-[12.5px] text-slate-600">θ: <strong id="lbl_thr" class="text-slate-900">0.50</strong></label>
-                      <input type="range" id="f_thr" min="0.10" max="0.90" step="0.05" value="0.50" oninput="onThresholdChange()" class="w-28" />
-                      <button type="button" id="btn_val_thr" onclick="applyValThreshold()" class="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-800 text-[12px] font-semibold transition">Val ({{ '%.2f'|format(summary.val_best_threshold) }})</button>
-                    </div>
+                  <div class="score-row">
+                    <span id="res_prob" class="score-num">--%</span>
+                    <span id="res_badge" class="tag-ok">--</span>
+                    <span id="res_formula" class="muted">Ngưỡng ưu tiên khám đang áp dụng: 0,50</span>
                   </div>
 
-                  <div class="grid grid-cols-1 md:grid-cols-2 gap-5 pt-5">
-                    <div>
-                      <div class="text-[13px] font-semibold text-slate-900 mb-2.5">Dấu hiệu &amp; khuyến nghị</div>
-                      <ul id="warn_list" class="rec-list"></ul>
-                    </div>
-                    <div>
-                      <div class="text-[13px] font-semibold text-slate-900 mb-2.5">Yếu tố ảnh hưởng (Gradient × Input)</div>
-                      <div class="p-2 rounded-xl border border-slate-100 bg-slate-50/40">
-                        <canvas id="xaiCanvas" width="460" height="225"></canvas>
-                      </div>
-                    </div>
+                  <!-- Cảnh báo tuổi ngoài 30-65 (A6) -->
+                  <div id="age_warning_box" class="alert-warn hidden"></div>
+
+                  <div style="margin-top:14px;">
+                    <div class="sub-title">Dấu hiệu cần lưu ý và khuyến nghị</div>
+                    <ul id="warn_list" class="rec-list"></ul>
                   </div>
                 </div>
               </div>
@@ -220,176 +167,206 @@
           </div>
         </section>
 
-        <!-- ==================== VIEW 2: MÔ PHỎNG WHAT-IF ==================== -->
+        <!-- ==================== 2. THỬ THAY ĐỔI CHỈ SỐ (WHAT-IF) ==================== -->
         <section id="tab-whatif" class="tab-pane">
-          <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
-            <div class="lg:col-span-7 bg-white rounded-2xl border border-slate-200 p-6 shadow-sm">
-              <div class="flex items-center justify-between mb-5">
+          <div class="grid-2">
+            <div class="panel" style="margin-bottom:0;">
+              <div class="panel-head">
                 <div>
-                  <h2 class="text-[16px] font-semibold text-slate-900">Điều chỉnh lối sống</h2>
-                  <div id="wi_patient_name" class="text-[12.5px] text-slate-500 mt-0.5">--</div>
+                  <h2>Điều chỉnh chỉ số đầu vào</h2>
+                  <div id="wi_patient_name" class="muted">--</div>
                 </div>
-                <button type="button" onclick="resetWhatIf()" class="px-3 py-1.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-[12.5px] font-medium text-slate-700 transition">Đặt lại</button>
+                <button type="button" class="btn-outline" onclick="resetWhatIf()">Đặt lại ban đầu</button>
               </div>
 
-              <div class="space-y-5">
-                <div>
-                  <div class="flex justify-between text-[13px] mb-1.5"><span class="text-slate-600">Cân nặng</span><strong id="wi_lbl_weight" class="text-slate-900">-- kg</strong></div>
-                  <input type="range" id="wi_weight" min="40" max="140" step="1" oninput="onWhatIfChange()" class="w-full" />
+              <div class="wi-slider">
+                <div class="wi-slider-head"><span>Cân nặng</span><strong id="wi_lbl_weight">-- kg</strong></div>
+                <input type="range" id="wi_weight" min="40" max="140" step="1" oninput="onWhatIfChange()" />
+              </div>
+              <div class="wi-slider">
+                <div class="wi-slider-head"><span>Huyết áp tâm thu</span><strong id="wi_lbl_ap_hi">-- mmHg</strong></div>
+                <input type="range" id="wi_ap_hi" min="80" max="200" step="1" oninput="onWhatIfChange()" />
+              </div>
+              <div class="wi-slider">
+                <div class="wi-slider-head"><span>Huyết áp tâm trương</span><strong id="wi_lbl_ap_lo">-- mmHg</strong></div>
+                <input type="range" id="wi_ap_lo" min="50" max="130" step="1" oninput="onWhatIfChange()" />
+              </div>
+
+              <!-- Đủ 5 yếu tố còn lại gồm cả đường huyết và rượu bia (C7, C8) -->
+              <div class="form-grid" style="margin-top:12px;">
+                <div class="field">
+                  <label>Cholesterol (thang 1 đến 3)</label>
+                  <select id="wi_cholesterol" class="select" onchange="onWhatIfChange()">
+                    <option value="1">Mức 1 (bình thường)</option>
+                    <option value="2">Mức 2 (trên bình thường)</option>
+                    <option value="3">Mức 3 (cao)</option>
+                  </select>
                 </div>
-                <div>
-                  <div class="flex justify-between text-[13px] mb-1.5"><span class="text-slate-600">Huyết áp tâm thu (ap_hi)</span><strong id="wi_lbl_ap_hi" class="text-slate-900">-- mmHg</strong></div>
-                  <input type="range" id="wi_ap_hi" min="80" max="200" step="1" oninput="onWhatIfChange()" class="w-full" />
+                <div class="field">
+                  <label>Đường huyết (thang 1 đến 3)</label>
+                  <select id="wi_gluc" class="select" onchange="onWhatIfChange()">
+                    <option value="1">Mức 1 (bình thường)</option>
+                    <option value="2">Mức 2 (trên bình thường)</option>
+                    <option value="3">Mức 3 (cao)</option>
+                  </select>
                 </div>
-                <div>
-                  <div class="flex justify-between text-[13px] mb-1.5"><span class="text-slate-600">Huyết áp tâm trương (ap_lo)</span><strong id="wi_lbl_ap_lo" class="text-slate-900">-- mmHg</strong></div>
-                  <input type="range" id="wi_ap_lo" min="50" max="130" step="1" oninput="onWhatIfChange()" class="w-full" />
+                <div class="field">
+                  <label>Hút thuốc lá</label>
+                  <select id="wi_smoke" class="select" onchange="onWhatIfChange()">
+                    <option value="0">Không</option><option value="1">Có</option>
+                  </select>
                 </div>
-                <div class="grid grid-cols-3 gap-3 pt-2">
-                  <div>
-                    <label class="block text-[12px] text-slate-500 mb-1">Cholesterol</label>
-                    <select id="wi_cholesterol" onchange="onWhatIfChange()" class="w-full h-9 px-2.5 rounded-xl border border-slate-200 text-[13px] bg-white">
-                      <option value="1">1 - Thường</option><option value="2">2 - Cao</option><option value="3">3 - Rất cao</option>
-                    </select>
-                  </div>
-                  <div>
-                    <label class="block text-[12px] text-slate-500 mb-1">Hút thuốc</label>
-                    <select id="wi_smoke" onchange="onWhatIfChange()" class="w-full h-9 px-2.5 rounded-xl border border-slate-200 text-[13px] bg-white">
-                      <option value="0">Không</option><option value="1">Có</option>
-                    </select>
-                  </div>
-                  <div>
-                    <label class="block text-[12px] text-slate-500 mb-1">Vận động</label>
-                    <select id="wi_active" onchange="onWhatIfChange()" class="w-full h-9 px-2.5 rounded-xl border border-slate-200 text-[13px] bg-white">
-                      <option value="0">Ít</option><option value="1">Đều đặn</option>
-                    </select>
-                  </div>
+                <div class="field">
+                  <label>Uống rượu bia</label>
+                  <select id="wi_alco" class="select" onchange="onWhatIfChange()">
+                    <option value="0">Không</option><option value="1">Có</option>
+                  </select>
+                </div>
+                <div class="field">
+                  <label>Vận động thể chất</label>
+                  <select id="wi_active" class="select" onchange="onWhatIfChange()">
+                    <option value="0">Ít vận động</option><option value="1">Thường xuyên</option>
+                  </select>
                 </div>
               </div>
             </div>
 
-            <div class="lg:col-span-5 bg-white rounded-2xl border border-slate-200 p-6 shadow-sm">
-              <div class="flex items-center justify-between mb-4">
-                <h2 class="text-[16px] font-semibold text-slate-900">So sánh Trước → Sau</h2>
+            <div class="panel" style="margin-bottom:0;">
+              <div class="panel-head">
+                <h2>So sánh trước và sau</h2>
                 <span id="wi_sim_badge" class="tag-ok">--</span>
               </div>
-              <div class="grid grid-cols-2 gap-3 mb-4">
-                <div class="p-4 rounded-xl bg-slate-50 border border-slate-100"><div class="text-[11.5px] text-slate-500">Hiện tại</div><div id="wi_base_prob" class="text-2xl font-bold text-slate-900 mt-1">--%</div></div>
-                <div class="p-4 rounded-xl bg-brand-50 border border-brand-100"><div class="text-[11.5px] text-brand-700">Sau can thiệp</div><div id="wi_sim_prob" class="text-2xl font-bold text-brand-700 mt-1">--%</div></div>
+
+              <div id="wi_unchanged_msg" class="note-box">Chưa thay đổi chỉ số. Kéo thanh trượt hoặc chọn lại giá trị bên trái để xem điểm thay đổi.</div>
+
+              <div id="wi_compare_area" class="hidden">
+                <div class="compare-box">
+                  <div class="compare-cell"><span class="muted">Điểm hiện tại</span><strong id="wi_base_prob">--%</strong></div>
+                  <div class="compare-cell"><span class="muted">Điểm sau thay đổi</span><strong id="wi_sim_prob">--%</strong></div>
+                </div>
+                <div class="row-gap" style="justify-content:space-between; padding:8px 10px; border:1px solid #e5e7eb; border-radius:3px; margin-bottom:12px;">
+                  <span>Chênh lệch: <span id="wi_delta" class="wi-delta-flat">0,0%</span></span>
+                  <span>BMI sau thay đổi: <strong id="wi_sim_bmi">--</strong></span>
+                </div>
+                <canvas id="whatifCanvas" width="520" height="175"></canvas>
               </div>
-              <div class="flex items-center justify-between px-4 py-3 rounded-xl bg-slate-50 border border-slate-200 mb-4">
-                <span class="text-[13px] text-slate-600">Thay đổi nguy cơ</span>
-                <span id="wi_delta" class="wi-delta-flat text-lg">0.0%</span>
-              </div>
-              <div class="flex items-center justify-between px-4 py-2.5 rounded-xl bg-slate-50 border border-slate-100 mb-4 text-[13px]">
-                <span class="text-slate-600">BMI mô phỏng</span>
-                <strong id="wi_sim_bmi" class="text-slate-900">--</strong>
-              </div>
-              <canvas id="whatifCanvas" width="420" height="165"></canvas>
             </div>
           </div>
         </section>
 
-        <!-- ==================== VIEW 3: KHÁM & LỊCH SỬ ==================== -->
+        <!-- ==================== 3. GHI CHÚ VÀ LỊCH SỬ ==================== -->
         <section id="tab-history" class="tab-pane">
-          <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
-            <div class="lg:col-span-7 space-y-5">
-              <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm">
-                <div class="flex items-center justify-between mb-3">
-                  <h2 class="text-[15px] font-semibold text-slate-900">Ghi chú bác sĩ</h2>
-                  <span id="clinical_save_status" class="text-[12px] font-medium text-emerald-700"></span>
+          <div class="grid-2">
+            <div>
+              <div class="panel">
+                <div class="panel-head">
+                  <h2>Ghi chú của bác sĩ</h2>
+                  <span id="clinical_save_status" class="muted"></span>
                 </div>
-                <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 mb-3">
-                  <div>
-                    <label class="block text-[11.5px] text-slate-500 mb-1">Trạng thái</label>
-                    <select id="cl_status" class="w-full h-9 px-2.5 rounded-xl border border-slate-200 text-[13px] bg-white">
+                <div class="form-grid" style="margin-bottom:10px;">
+                  <div class="field">
+                    <label>Trạng thái ca khám</label>
+                    <select id="cl_status" class="select">
                       {% for st in statuses %}<option value="{{ st }}">{{ st }}</option>{% endfor %}
                     </select>
                   </div>
-                  <div>
-                    <label class="block text-[11.5px] text-slate-500 mb-1">Hướng xử lý</label>
-                    <select id="cl_action" class="w-full h-9 px-2.5 rounded-xl border border-slate-200 text-[13px] bg-white">
-                      <option value="">-- Chọn --</option>
-                      <option value="Tư vấn điều chỉnh lối sống">Điều chỉnh lối sống</option>
-                      <option value="Theo dõi huyết áp tại nhà">Theo dõi huyết áp</option>
-                      <option value="Chỉ định xét nghiệm mỡ máu / đường huyết">Xét nghiệm mỡ máu / đường</option>
-                      <option value="Chuyển chuyên khoa tim mạch">Chuyển chuyên khoa</option>
-                      <option value="Hẹn tái khám định kỳ">Tái khám định kỳ</option>
+                  <div class="field">
+                    <label>Hướng xử lý</label>
+                    <select id="cl_action" class="select">
+                      <option value="">Chọn hướng xử lý</option>
+                      <option value="Tư vấn điều chỉnh lối sống">Tư vấn điều chỉnh lối sống</option>
+                      <option value="Theo dõi huyết áp tại nhà">Theo dõi huyết áp tại nhà</option>
+                      <option value="Chỉ định xét nghiệm mỡ máu, đường huyết">Chỉ định xét nghiệm mỡ máu, đường huyết</option>
+                      <option value="Chuyển chuyên khoa tim mạch">Chuyển chuyên khoa tim mạch</option>
+                      <option value="Hẹn tái khám định kỳ">Hẹn tái khám định kỳ</option>
                     </select>
                   </div>
-                  <div>
-                    <label class="block text-[11.5px] text-slate-500 mb-1">Mẫu ghi chú</label>
-                    <select id="cl_template" onchange="insertNoteTemplate()" class="w-full h-9 px-2.5 rounded-xl border border-slate-200 text-[13px] bg-white">
-                      <option value="">-- Chèn nhanh --</option>
+                  <div class="field">
+                    <label>Chèn ghi chú mẫu</label>
+                    <select id="cl_template" class="select" onchange="insertNoteTemplate()">
+                      <option value="">Chọn mẫu có sẵn</option>
                       {% for tpl in note_templates %}<option value="{{ tpl }}">{{ tpl }}</option>{% endfor %}
                     </select>
                   </div>
                 </div>
-                <textarea id="cl_note" rows="3" placeholder="Ghi chú..." class="w-full p-3 rounded-xl border border-slate-200 text-[13px] focus:outline-none focus:border-brand-500"></textarea>
-                <div class="flex justify-end mt-3">
-                  <button type="button" onclick="saveClinicalInfo()" class="px-4 py-2 rounded-xl bg-brand-500 hover:bg-brand-600 text-white text-[13px] font-medium transition">Lưu ghi chú</button>
+                <textarea id="cl_note" rows="3" class="textarea" placeholder="Nhập ghi chú lâm sàng..."></textarea>
+                <div class="row-gap" style="justify-content:flex-end; margin-top:10px;">
+                  <button type="button" class="btn" onclick="saveClinicalInfo()">Lưu ghi chú</button>
                 </div>
               </div>
 
-              <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm">
-                <div class="flex items-center justify-between mb-3">
-                  <h2 class="text-[15px] font-semibold text-slate-900">Chỉ số gốc</h2>
-                  <span id="feat_save_status" class="text-[12px] font-medium text-emerald-700"></span>
+              <div class="panel">
+                <div class="panel-head">
+                  <h2>Chỉnh sửa chỉ số gốc của hồ sơ</h2>
+                  <span id="feat_save_status" class="muted"></span>
                 </div>
-                <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
-                  <div><label class="block text-[11.5px] text-slate-500 mb-1">Tuổi</label><input type="number" id="f_age_years" min="18" max="100" onchange="predictNow(false)" class="w-full h-9 px-2.5 rounded-xl border border-slate-200 text-[13px]" /></div>
-                  <div><label class="block text-[11.5px] text-slate-500 mb-1">Giới tính</label><select id="f_gender" onchange="predictNow(false)" class="w-full h-9 px-2 rounded-xl border border-slate-200 text-[13px] bg-white"><option value="1">Nam</option><option value="0">Nữ</option></select></div>
-                  <div><label class="block text-[11.5px] text-slate-500 mb-1">Cao (cm)</label><input type="number" id="f_height" min="120" max="220" onchange="predictNow(false)" class="w-full h-9 px-2.5 rounded-xl border border-slate-200 text-[13px]" /></div>
-                  <div><label class="block text-[11.5px] text-slate-500 mb-1">Nặng (kg)</label><input type="number" id="f_weight" min="30" max="200" step="0.5" onchange="predictNow(false)" class="w-full h-9 px-2.5 rounded-xl border border-slate-200 text-[13px]" /></div>
-                  <div><label class="block text-[11.5px] text-slate-500 mb-1">HA tâm thu</label><input type="number" id="f_ap_hi" min="70" max="240" onchange="predictNow(false)" class="w-full h-9 px-2.5 rounded-xl border border-slate-200 text-[13px]" /></div>
-                  <div><label class="block text-[11.5px] text-slate-500 mb-1">HA tâm trương</label><input type="number" id="f_ap_lo" min="40" max="160" onchange="predictNow(false)" class="w-full h-9 px-2.5 rounded-xl border border-slate-200 text-[13px]" /></div>
-                  <div><label class="block text-[11.5px] text-slate-500 mb-1">Cholesterol</label><select id="f_cholesterol" onchange="predictNow(false)" class="w-full h-9 px-2 rounded-xl border border-slate-200 text-[13px] bg-white"><option value="1">1 - Thường</option><option value="2">2 - Cao</option><option value="3">3 - Rất cao</option></select></div>
-                  <div><label class="block text-[11.5px] text-slate-500 mb-1">Đường huyết</label><select id="f_gluc" onchange="predictNow(false)" class="w-full h-9 px-2 rounded-xl border border-slate-200 text-[13px] bg-white"><option value="1">1 - Thường</option><option value="2">2 - Cao</option><option value="3">3 - Rất cao</option></select></div>
-                  <div><label class="block text-[11.5px] text-slate-500 mb-1">Hút thuốc</label><select id="f_smoke" onchange="predictNow(false)" class="w-full h-9 px-2 rounded-xl border border-slate-200 text-[13px] bg-white"><option value="0">Không</option><option value="1">Có</option></select></div>
-                  <div><label class="block text-[11.5px] text-slate-500 mb-1">Rượu bia</label><select id="f_alco" onchange="predictNow(false)" class="w-full h-9 px-2 rounded-xl border border-slate-200 text-[13px] bg-white"><option value="0">Không</option><option value="1">Có</option></select></div>
-                  <div><label class="block text-[11.5px] text-slate-500 mb-1">Vận động</label><select id="f_active" onchange="predictNow(false)" class="w-full h-9 px-2 rounded-xl border border-slate-200 text-[13px] bg-white"><option value="0">Ít</option><option value="1">Đều đặn</option></select></div>
+                <div class="form-grid">
+                  <div class="field"><label>Tuổi (năm)</label><input type="number" id="f_age_years" class="input" min="18" max="100" onchange="predictNow(false)" /></div>
+                  <div class="field"><label>Giới tính</label><select id="f_gender" class="select" onchange="predictNow(false)"><option value="1">Nam</option><option value="0">Nữ</option></select></div>
+                  <div class="field"><label>Chiều cao (cm)</label><input type="number" id="f_height" class="input" min="120" max="220" onchange="predictNow(false)" /></div>
+                  <div class="field"><label>Cân nặng (kg)</label><input type="number" id="f_weight" class="input" min="30" max="200" step="0.5" onchange="predictNow(false)" /></div>
+                  <div class="field"><label>Huyết áp tâm thu (mmHg)</label><input type="number" id="f_ap_hi" class="input" min="70" max="240" onchange="predictNow(false)" /></div>
+                  <div class="field"><label>Huyết áp tâm trương (mmHg)</label><input type="number" id="f_ap_lo" class="input" min="40" max="160" onchange="predictNow(false)" /></div>
+                  <div class="field"><label>Cholesterol (mức 1 đến 3)</label><select id="f_cholesterol" class="select" onchange="predictNow(false)"><option value="1">Mức 1 (bình thường)</option><option value="2">Mức 2 (trên bình thường)</option><option value="3">Mức 3 (cao)</option></select></div>
+                  <div class="field"><label>Đường huyết (mức 1 đến 3)</label><select id="f_gluc" class="select" onchange="predictNow(false)"><option value="1">Mức 1 (bình thường)</option><option value="2">Mức 2 (trên bình thường)</option><option value="3">Mức 3 (cao)</option></select></div>
+                  <div class="field"><label>Hút thuốc lá</label><select id="f_smoke" class="select" onchange="predictNow(false)"><option value="0">Không</option><option value="1">Có</option></select></div>
+                  <div class="field"><label>Uống rượu bia</label><select id="f_alco" class="select" onchange="predictNow(false)"><option value="0">Không</option><option value="1">Có</option></select></div>
+                  <div class="field"><label>Vận động thể chất</label><select id="f_active" class="select" onchange="predictNow(false)"><option value="0">Ít vận động</option><option value="1">Thường xuyên</option></select></div>
                 </div>
-                <div class="flex justify-end mt-4">
-                  <button type="button" onclick="saveCurrentFeatures()" class="px-4 py-2 rounded-xl bg-brand-500 hover:bg-brand-600 text-white text-[13px] font-medium transition">Lưu chỉ số &amp; ghi lịch sử</button>
+                <div class="row-gap" style="justify-content:flex-end; margin-top:12px;">
+                  <button type="button" class="btn" onclick="saveCurrentFeatures()">Lưu chỉ số và ghi lịch sử</button>
                 </div>
               </div>
             </div>
 
-            <div class="lg:col-span-5 bg-white rounded-2xl border border-slate-200 p-5 shadow-sm">
-              <div class="flex items-center justify-between mb-3">
-                <h2 class="text-[15px] font-semibold text-slate-900">Lịch sử sàng lọc</h2>
-                <button type="button" onclick="printScreeningSheet()" class="px-3 py-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-[12px] font-medium text-slate-700 transition">In phiếu A4</button>
+            <div>
+              <div class="panel">
+                <div class="panel-head"><h2>Lịch sử sàng lọc của bệnh nhân</h2></div>
+                <div class="table-wrap">
+                  <table class="tbl" id="history_tbl">
+                    <thead><tr><th>Thời gian</th><th>Điểm</th><th>Ngưỡng</th><th>Mức ưu tiên</th></tr></thead>
+                    <tbody id="history_tbody"><tr><td colspan="4" class="muted">Chưa có lịch sử lưu</td></tr></tbody>
+                  </table>
+                </div>
               </div>
-              <div class="overflow-x-auto rounded-xl border border-slate-100">
-                <table class="ta-table" id="history_tbl">
-                  <thead><tr><th>Thời gian</th><th>Bản</th><th>%</th><th>θ</th><th>Mức</th></tr></thead>
-                  <tbody id="history_tbody"><tr><td colspan="5" class="text-slate-400">Chưa có lịch sử</td></tr></tbody>
-                </table>
+
+              <!-- Nút Xóa hồ sơ tách riêng ở cuối (C4) -->
+              <div class="panel">
+                <div class="panel-head" style="margin-bottom:8px;"><h2>Xóa hồ sơ</h2></div>
+                <div class="row-gap" style="justify-content:space-between;">
+                  <span class="muted">Xóa vĩnh viễn hồ sơ đang chọn và toàn bộ lịch sử khám liên quan.</span>
+                  <button type="button" class="btn-danger" onclick="deleteCurrentPatient()">Xóa hồ sơ này</button>
+                </div>
               </div>
             </div>
           </div>
         </section>
 
-        <!-- ==================== VIEW 4: ĐÁNH GIÁ MÔ HÌNH ==================== -->
+        <!-- ==================== 4. ĐÁNH GIÁ MÔ HÌNH ==================== -->
         <section id="tab-eval" class="tab-pane">
-          <div class="grid grid-cols-2 xl:grid-cols-4 gap-4 mb-5">
-            <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm"><div class="text-[12px] text-slate-500">Model / Best Epoch</div><div class="text-xl font-bold text-slate-900 mt-1"><span id="lbl_model_ver">{{ summary.model_version }}</span> · <span id="lbl_best_ep">{{ summary.best_epoch }}/{{ summary.epochs_ran }}</span></div></div>
-            <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm"><div class="text-[12px] text-slate-500">Gradient Check ({{ summary.grad_check.checked_params }})</div><div id="lbl_grad" class="text-xl font-bold text-emerald-700 mt-1">{{ summary.grad_check.max_error }}</div></div>
-            <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm"><div class="text-[12px] text-slate-500">Brier Score</div><div id="lbl_brier" class="text-xl font-bold text-brand-600 mt-1">{{ summary.brier_score }}</div></div>
-            <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm"><div class="text-[12px] text-slate-500">Ngưỡng Validation</div><div id="lbl_val_thr" class="text-xl font-bold text-slate-900 mt-1">{{ '%.2f'|format(summary.val_best_threshold) }}</div></div>
+          <div class="summary-bar">
+            <span>Kiến trúc: <strong>MLP 13, 16, 8, 1 (369 tham số)</strong></span>
+            <span>Epoch tốt nhất: <strong id="lbl_best_ep">{{ summary.best_epoch }}/{{ summary.epochs_ran }}</strong></span>
+            <span>Gradient Check ({{ summary.grad_check.checked_params }} tham số): <strong id="lbl_grad">{{ summary.grad_check.max_error }}</strong></span>
+            <span>Brier Score: <strong id="lbl_brier">{{ ('%.4f'|format(summary.brier_score)).replace('.', ',') }}</strong></span>
+            <span>Ngưỡng Validation: <strong id="lbl_val_thr">{{ ('%.2f'|format(summary.val_best_threshold)).replace('.', ',') }}</strong></span>
           </div>
 
-          <div class="bg-white rounded-2xl border border-slate-200 p-5 mb-5 shadow-sm">
-            <h2 class="text-[15px] font-semibold text-slate-900 mb-3">So sánh mô hình (Test: {{ "{:,}".format(summary.n_test) }})</h2>
-            <div class="overflow-x-auto rounded-xl border border-slate-100">
-              <table class="ta-table">
-                <thead><tr><th>Mô hình</th><th>Tham số</th><th>Accuracy</th><th>Precision</th><th>Recall</th><th>F1</th><th>ROC-AUC</th><th>FN</th></tr></thead>
+          <div class="panel">
+            <div class="panel-head"><h2>So sánh các mô hình trên tập Test ({{ "{:,}".format(summary.n_test).replace(",", ".") }} ca, ngưỡng 0,50)</h2></div>
+            <div class="table-wrap">
+              <table class="tbl">
+                <thead><tr><th style="text-align:left;">Mô hình</th><th>Tham số</th><th>Accuracy</th><th>Precision</th><th>Recall</th><th>F1-Score</th><th>ROC-AUC</th><th>FN</th></tr></thead>
                 <tbody id="cmp_tbody">
                   {% for r in summary.comparison %}
                   <tr class="{% if r.highlight %}row-hi{% endif %}">
                     <td style="text-align:left;">{{ r.name }}</td><td>{{ r.params }}</td>
-                    <td>{{ r.accuracy }}%</td><td>{{ r.precision }}%</td><td>{{ r.recall }}%</td><td>{{ r.f1 }}%</td>
-                    <td><strong class="text-brand-700">{{ r.auc }}%</strong></td><td>{{ r.FN }}</td>
+                    <td>{{ ('%.1f'|format(r.accuracy)).replace('.', ',') }}%</td>
+                    <td>{{ ('%.1f'|format(r.precision)).replace('.', ',') }}%</td>
+                    <td>{{ ('%.1f'|format(r.recall)).replace('.', ',') }}%</td>
+                    <td>{{ ('%.1f'|format(r.f1)).replace('.', ',') }}%</td>
+                    <td><strong>{{ ('%.1f'|format(r.auc)).replace('.', ',') }}%</strong></td>
+                    <td>{{ r.FN }}</td>
                   </tr>
                   {% endfor %}
                 </tbody>
@@ -397,144 +374,149 @@
             </div>
           </div>
 
-          <div class="grid grid-cols-1 lg:grid-cols-2 gap-5 mb-5">
-            <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm">
-              <h2 class="text-[15px] font-semibold text-slate-900 mb-3">Loss (Train / Val)</h2>
-              <canvas id="lossCanvas" width="480" height="220"></canvas>
-              <div class="grid grid-cols-4 gap-2.5 mt-4 items-end">
-                <div><label class="block text-[11.5px] text-slate-500 mb-1">Optimizer</label><select id="rt_opt" onchange="onOptimizerChange()" class="w-full h-9 px-2 rounded-xl border border-slate-200 text-[13px] bg-white"><option value="adam" {% if summary.optimizer == 'adam' %}selected{% endif %}>Adam</option><option value="sgd" {% if summary.optimizer == 'sgd' %}selected{% endif %}>SGD</option></select></div>
-                <div><label class="block text-[11.5px] text-slate-500 mb-1">lr</label><input type="number" id="rt_lr" step="0.005" value="{{ summary.lr }}" class="w-full h-9 px-2.5 rounded-xl border border-slate-200 text-[13px]" /></div>
-                <div><label class="block text-[11.5px] text-slate-500 mb-1">Epochs</label><input type="number" id="rt_ep" step="10" value="{{ summary.epochs }}" class="w-full h-9 px-2.5 rounded-xl border border-slate-200 text-[13px]" /></div>
-                <button type="button" id="btn_retrain" onclick="retrainModel()" class="h-9 px-3 rounded-xl bg-brand-500 hover:bg-brand-600 text-white text-[13px] font-medium transition">Chạy lại</button>
+          <div class="grid-2">
+            <div class="panel">
+              <div class="panel-head"><h2>Đường cong Loss (thu hẹp trục Y theo vùng dữ liệu)</h2></div>
+              <canvas id="lossCanvas" width="520" height="235"></canvas>
+              <div class="row-gap" style="margin-top:12px; align-items:flex-end;">
+                <div class="field" style="flex:1;"><label>Bộ tối ưu</label><select id="rt_opt" class="select" onchange="onOptimizerChange()"><option value="adam" {% if summary.optimizer == 'adam' %}selected{% endif %}>Adam</option><option value="sgd" {% if summary.optimizer == 'sgd' %}selected{% endif %}>SGD</option></select></div>
+                <div class="field" style="width:95px;"><label>Tốc độ học</label><input type="number" id="rt_lr" class="input" step="0.005" value="{{ summary.lr }}" /></div>
+                <div class="field" style="width:90px;"><label>Số epoch</label><input type="number" id="rt_ep" class="input" step="10" value="{{ summary.epochs }}" /></div>
+                <button type="button" id="btn_retrain" class="btn" onclick="retrainModel()">Huấn luyện lại</button>
               </div>
-              <div id="rt_status" class="text-[12px] text-emerald-700 mt-2"></div>
+              <div id="rt_status" class="muted" style="margin-top:8px;"></div>
             </div>
 
-            <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm">
-              <div class="flex items-center justify-between mb-3">
-                <h2 class="text-[15px] font-semibold text-slate-900">Ma trận nhầm lẫn</h2>
-                <span class="px-2.5 py-1 rounded-lg bg-slate-100 text-[12px] text-slate-700">θ = <strong id="lbl_thr_eval">0.50</strong></span>
+            <div class="panel">
+              <div class="panel-head">
+                <h2>Ma trận nhầm lẫn trên tập Test</h2>
+                <span class="muted">Ngưỡng ưu tiên khám: <strong id="lbl_thr_eval">0,50</strong></span>
               </div>
-              <div class="overflow-x-auto rounded-xl border border-slate-200 mb-4">
-                <table class="ta-table">
-                  <thead><tr><th>Thực tế \ Dự đoán</th><th>0 (Thường)</th><th>1 (Nguy cơ)</th></tr></thead>
-                  <tbody>
-                    <tr><td style="text-align:left;"><strong>Khỏe (0)</strong></td><td class="bg-emerald-50/50">TN = <strong id="cm_tn" class="text-emerald-700">--</strong></td><td>FP = <strong id="cm_fp">--</strong></td></tr>
-                    <tr><td style="text-align:left;"><strong>Bệnh (1)</strong></td><td class="bg-red-50/50">FN = <strong id="cm_fn" class="text-red-600">--</strong></td><td class="bg-brand-50/60">TP = <strong id="cm_tp" class="text-brand-700">--</strong></td></tr>
-                  </tbody>
-                </table>
+              <table class="tbl cm-tbl">
+                <thead><tr><th style="text-align:left;">Thực tế / Dự đoán</th><th>Nhóm bình thường (0)</th><th>Nhóm cần khám (1)</th></tr></thead>
+                <tbody>
+                  <tr>
+                    <td style="text-align:left;"><strong>Không bệnh (0)</strong></td>
+                    <td class="cm-cell-tn"><span class="cm-cell-sub">Đúng là không bệnh (TN)</span><strong id="cm_tn">--</strong></td>
+                    <td class="cm-cell-fp"><span class="cm-cell-sub">Không bệnh nhưng báo nguy cơ cao (FP)</span><strong id="cm_fp">--</strong></td>
+                  </tr>
+                  <tr>
+                    <td style="text-align:left;"><strong>Có bệnh (1)</strong></td>
+                    <td class="cm-cell-fn"><span class="cm-cell-sub">Bỏ sót ca bệnh (FN)</span><strong id="cm_fn">--</strong></td>
+                    <td class="cm-cell-tp"><span class="cm-cell-sub">Phát hiện đúng ca bệnh (TP)</span><strong id="cm_tp">--</strong></td>
+                  </tr>
+                </tbody>
+              </table>
+              <div class="mini-kpis">
+                <div><span>Accuracy</span><strong id="k_acc">--</strong></div>
+                <div><span>Precision</span><strong id="k_prec">--</strong></div>
+                <div><span>Recall</span><strong id="k_rec">--</strong></div>
+                <div><span>F1-Score</span><strong id="k_f1">--</strong></div>
               </div>
-              <div class="grid grid-cols-4 gap-2.5 text-center">
-                <div class="p-3 rounded-xl bg-slate-50 border border-slate-100"><div class="text-[11px] text-slate-500">Accuracy</div><strong id="k_acc" class="text-[15px]">--</strong></div>
-                <div class="p-3 rounded-xl bg-slate-50 border border-slate-100"><div class="text-[11px] text-slate-500">Precision</div><strong id="k_prec" class="text-[15px]">--</strong></div>
-                <div class="p-3 rounded-xl bg-slate-50 border border-slate-100"><div class="text-[11px] text-slate-500">Recall</div><strong id="k_rec" class="text-[15px]">--</strong></div>
-                <div class="p-3 rounded-xl bg-slate-50 border border-slate-100"><div class="text-[11px] text-slate-500">F1</div><strong id="k_f1" class="text-[15px]">--</strong></div>
-              </div>
-            </div>
-          </div>
-
-          <div class="grid grid-cols-1 lg:grid-cols-2 gap-5 mb-5">
-            <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm">
-              <h2 class="text-[15px] font-semibold text-slate-900 mb-3">Ngưỡng theo chi phí FN / FP</h2>
-              <div class="flex flex-wrap items-end gap-2.5 mb-3">
-                <div class="w-24"><label class="block text-[11.5px] text-slate-500 mb-1">FN</label><input type="number" id="cost_fn" min="0.5" max="100" step="0.5" value="3" class="w-full h-9 px-2.5 rounded-xl border border-slate-200 text-[13px]" /></div>
-                <div class="w-24"><label class="block text-[11.5px] text-slate-500 mb-1">FP</label><input type="number" id="cost_fp" min="0.5" max="100" step="0.5" value="1" class="w-full h-9 px-2.5 rounded-xl border border-slate-200 text-[13px]" /></div>
-                <button type="button" onclick="calcCostThreshold()" class="h-9 px-3.5 rounded-xl bg-brand-500 hover:bg-brand-600 text-white text-[12.5px] font-medium transition">Tính</button>
-                <button type="button" id="btn_apply_cost_thr" onclick="applyCostThreshold()" disabled class="h-9 px-3 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 disabled:opacity-50 text-[12.5px] font-medium text-slate-700 transition">Áp dụng</button>
-              </div>
-              <div id="cost_summary" class="text-[12.5px] text-slate-600 mb-3"></div>
-              <canvas id="costCanvas" width="480" height="200"></canvas>
-            </div>
-
-            <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm">
-              <h2 class="text-[15px] font-semibold text-slate-900 mb-3">Đường cong ROC</h2>
-              <canvas id="rocCanvas" width="480" height="245"></canvas>
             </div>
           </div>
 
-          <div class="grid grid-cols-1 lg:grid-cols-2 gap-5">
-            <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm">
-              <div class="flex items-center justify-between mb-3">
-                <h2 class="text-[15px] font-semibold text-slate-900">5-Fold CV ({{ "{:,}".format(kfold.n_samples) }})</h2>
-                <button type="button" id="btn_kfold" onclick="runKFold()" class="px-3 py-1.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-[12px] font-medium text-slate-700 transition">Chạy lại</button>
+          <div class="grid-2">
+            <div class="panel">
+              <div class="panel-head"><h2>Chọn ngưỡng ưu tiên khám theo chi phí (Validation)</h2></div>
+              <div class="row-gap" style="align-items:flex-end; margin-bottom:10px;">
+                <div class="field" style="width:140px;"><label>Chi phí bỏ sót (FN)</label><input type="number" id="cost_fn" class="input" min="0.5" max="100" step="0.5" value="3" /></div>
+                <div class="field" style="width:145px;"><label>Chi phí báo nhầm (FP)</label><input type="number" id="cost_fp" class="input" min="0.5" max="100" step="0.5" value="1" /></div>
+                <button type="button" class="btn" onclick="calcCostThreshold()">Tính ngưỡng</button>
+                <button type="button" id="btn_apply_cost_thr" class="btn-outline" onclick="applyCostThreshold()" disabled>Áp dụng sang Sàng lọc</button>
               </div>
-              <div id="kfold_status" class="text-[12px] text-slate-500 mb-2"></div>
-              <div class="overflow-x-auto rounded-xl border border-slate-100">
-                <table class="ta-table">
-                  <thead><tr><th>Mô hình</th><th>Accuracy</th><th>F1</th><th>ROC-AUC</th></tr></thead>
-                  <tbody id="kfold_tbody">
-                    {% for s in kfold.summary %}
-                    <tr class="{% if s.highlight %}row-hi{% endif %}">
-                      <td style="text-align:left;">{{ s.name }}</td>
-                      <td><strong>{{ s.acc_mean }}%</strong> ± {{ s.acc_std }}%</td>
-                      <td>{{ s.f1_mean }}% ± {{ s.f1_std }}%</td>
-                      <td><strong class="text-brand-700">{{ s.auc_mean }}%</strong> ± {{ s.auc_std }}%</td>
-                    </tr>
-                    {% endfor %}
-                  </tbody>
-                </table>
-              </div>
+              <div id="cost_summary" class="muted" style="margin-bottom:10px;"></div>
+              <canvas id="costCanvas" width="520" height="230"></canvas>
             </div>
 
-            <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm">
-              <h2 class="text-[15px] font-semibold text-slate-900 mb-3">Lịch sử huấn luyện</h2>
-              <div class="overflow-x-auto rounded-xl border border-slate-100">
-                <table class="ta-table">
-                  <thead><tr><th>Bản</th><th>Opt</th><th>lr</th><th>Ep</th><th>AUC</th><th>F1</th><th>Brier</th><th>θ Val</th></tr></thead>
-                  <tbody id="train_hist_tbody"></tbody>
-                </table>
-              </div>
+            <div class="panel">
+              <div class="panel-head"><h2>Đường cong ROC trên tập Test</h2></div>
+              <canvas id="rocCanvas" width="520" height="270"></canvas>
+            </div>
+          </div>
+
+          <div class="panel" style="margin-bottom:0;">
+            <div class="panel-head">
+              <h2>Kiểm định chéo 5-Fold ({{ "{:,}".format(kfold.n_samples).replace(",", ".") }} mẫu)</h2>
+              <button type="button" id="btn_kfold" class="btn-outline" onclick="runKFold()">Chạy lại</button>
+            </div>
+            <div id="kfold_status" class="muted" style="margin-bottom:8px;"></div>
+            <div class="table-wrap">
+              <table class="tbl">
+                <thead><tr><th style="text-align:left;">Mô hình</th><th>Accuracy</th><th>F1-Score</th><th>ROC-AUC</th></tr></thead>
+                <tbody id="kfold_tbody">
+                  {% for s in kfold.summary %}
+                  <tr class="{% if s.highlight %}row-hi{% endif %}">
+                    <td style="text-align:left;">{{ s.name }}</td>
+                    <td><strong>{{ ('%.1f'|format(s.acc_mean)).replace('.', ',') }}%</strong> ± {{ ('%.1f'|format(s.acc_std)).replace('.', ',') }}%</td>
+                    <td>{{ ('%.1f'|format(s.f1_mean)).replace('.', ',') }}% ± {{ ('%.1f'|format(s.f1_std)).replace('.', ',') }}%</td>
+                    <td><strong>{{ ('%.1f'|format(s.auc_mean)).replace('.', ',') }}%</strong> ± {{ ('%.1f'|format(s.auc_std)).replace('.', ',') }}%</td>
+                  </tr>
+                  {% endfor %}
+                </tbody>
+              </table>
             </div>
           </div>
         </section>
 
-        <!-- ==================== VIEW 5: DỮ LIỆU 70K ==================== -->
+        <!-- ==================== 5. DỮ LIỆU HUẤN LUYỆN ==================== -->
         <section id="tab-eda" class="tab-pane">
-          <div class="grid grid-cols-2 xl:grid-cols-4 gap-4 mb-5">
-            <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm"><div class="text-[12px] text-slate-500">Gốc → Sạch</div><div class="text-xl font-bold text-slate-900 mt-1">{{ "{:,}".format(eda.n_raw) }} → {{ "{:,}".format(eda.n_total) }}</div></div>
-            <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm"><div class="text-[12px] text-slate-500">Đặc trưng</div><div class="text-2xl font-bold text-brand-600 mt-1">{{ eda.n_features }}</div></div>
-            <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm"><div class="text-[12px] text-slate-500">Khỏe (0)</div><div class="text-2xl font-bold text-emerald-700 mt-1">{{ "{:,}".format(eda.n_class_0) }} <span class="text-sm font-medium">({{ eda.pct_class_0 }}%)</span></div></div>
-            <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm"><div class="text-[12px] text-slate-500">Nguy cơ (1)</div><div class="text-2xl font-bold text-red-600 mt-1">{{ "{:,}".format(eda.n_class_1) }} <span class="text-sm font-medium">({{ eda.pct_class_1 }}%)</span></div></div>
+          <!-- Thay biểu đồ tròn 50/50 bằng 1 câu rõ ràng (B10) -->
+          <div class="summary-bar">
+            <span>Bộ dữ liệu Kaggle Cardiovascular Disease có <strong>{{ "{:,}".format(eda.n_raw).replace(",", ".") }}</strong> hồ sơ gốc, sau khi lọc <strong>{{ "{:,}".format(eda.n_removed).replace(",", ".") }}</strong> bản ghi bất thường còn <strong>{{ "{:,}".format(eda.n_total).replace(",", ".") }}</strong> hồ sơ sạch: <strong>{{ "{:,}".format(eda.n_class_0).replace(",", ".") }}</strong> ca không bệnh ({{ ('%.1f'|format(eda.pct_class_0)).replace('.', ',') }}%) và <strong>{{ "{:,}".format(eda.n_class_1).replace(",", ".") }}</strong> ca có bệnh ({{ ('%.1f'|format(eda.pct_class_1)).replace('.', ',') }}%).</span>
           </div>
 
-          <div class="grid grid-cols-1 lg:grid-cols-2 gap-5 mb-5">
-            <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm"><h2 class="text-[15px] font-semibold text-slate-900 mb-3">Phân bố nhãn</h2><canvas id="classCanvas" width="480" height="225"></canvas></div>
-            <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm"><h2 class="text-[15px] font-semibold text-slate-900 mb-3">Tương quan Pearson</h2><canvas id="corrCanvas" width="480" height="225"></canvas></div>
+          <div class="grid-2">
+            <div class="panel">
+              <div class="panel-head"><h2>Tương quan Pearson với nhãn bệnh tim</h2></div>
+              <canvas id="corrCanvas" width="560" height="310"></canvas>
+            </div>
+
+            <div class="panel">
+              <div class="panel-head"><h2>Tỷ lệ mắc bệnh tim theo nhóm tuổi</h2></div>
+              <canvas id="ageRateCanvas" width="560" height="310"></canvas>
+            </div>
           </div>
 
-          <div class="grid grid-cols-1 lg:grid-cols-2 gap-5 mb-5">
-            <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm">
-              <div class="flex items-center justify-between gap-2 mb-3">
-                <h2 class="text-[15px] font-semibold text-slate-900">Phân bố đặc trưng</h2>
-                <select id="eda_dist_select" onchange="drawDistChart()" class="h-8 px-2.5 rounded-lg border border-slate-200 text-[12px] bg-white">
-                  {% for s in eda.feature_stats %}<option value="{{ s.code }}" {% if s.code == 'ap_hi' %}selected{% endif %}>{{ s.code }} — {{ s.label }}</option>{% endfor %}
+          <div class="grid-2">
+            <div class="panel">
+              <div class="panel-head">
+                <h2>Phân bố theo từng đặc trưng</h2>
+                <select id="eda_dist_select" class="select" style="height:29px;font-size:12.5px;" onchange="drawDistChart()">
+                  {% for s in eda.feature_stats %}<option value="{{ s.code }}" {% if s.code == 'ap_hi' %}selected{% endif %}>{{ s.label }} ({{ s.code }})</option>{% endfor %}
                 </select>
               </div>
-              <canvas id="distCanvas" width="480" height="230"></canvas>
+              <canvas id="distCanvas" width="560" height="285"></canvas>
             </div>
-            <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm">
-              <div class="flex items-center justify-between gap-2 mb-3">
-                <h2 class="text-[15px] font-semibold text-slate-900">Biểu đồ phân tán</h2>
-                <div class="flex gap-1.5">
-                  <select id="eda_x_select" onchange="drawScatterChart()" class="h-8 px-2 rounded-lg border border-slate-200 text-[12px] bg-white">{% for s in eda.feature_stats %}<option value="{{ s.code }}" {% if s.code == 'age_years' %}selected{% endif %}>X: {{ s.code }}</option>{% endfor %}</select>
-                  <select id="eda_y_select" onchange="drawScatterChart()" class="h-8 px-2 rounded-lg border border-slate-200 text-[12px] bg-white">{% for s in eda.feature_stats %}<option value="{{ s.code }}" {% if s.code == 'ap_hi' %}selected{% endif %}>Y: {{ s.code }}</option>{% endfor %}</select>
+
+            <div class="panel">
+              <div class="panel-head">
+                <h2>Biểu đồ phân tán hai đặc trưng (500 mẫu đại diện)</h2>
+                <div class="row-gap">
+                  <select id="eda_x_select" class="select" style="height:29px;font-size:12.5px;" onchange="drawScatterChart()">{% for s in eda.feature_stats %}<option value="{{ s.code }}" {% if s.code == 'age_years' %}selected{% endif %}>Trục ngang: {{ s.label }}</option>{% endfor %}</select>
+                  <select id="eda_y_select" class="select" style="height:29px;font-size:12.5px;" onchange="drawScatterChart()">{% for s in eda.feature_stats %}<option value="{{ s.code }}" {% if s.code == 'ap_hi' %}selected{% endif %}>Trục dọc: {{ s.label }}</option>{% endfor %}</select>
                 </div>
               </div>
-              <canvas id="scatterCanvas" width="480" height="230"></canvas>
+              <canvas id="scatterCanvas" width="560" height="285"></canvas>
             </div>
           </div>
 
-          <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm">
-            <h2 class="text-[15px] font-semibold text-slate-900 mb-3">Thống kê mô tả</h2>
-            <div class="overflow-x-auto rounded-xl border border-slate-100">
-              <table class="ta-table">
-                <thead><tr><th>Mã</th><th style="text-align:left;">Thuộc tính</th><th>Đơn vị</th><th>Min</th><th>Max</th><th>TB</th><th>Std</th><th>TB (0)</th><th>TB (1)</th><th>r</th></tr></thead>
+          <div class="panel" style="margin-bottom:0;">
+            <div class="panel-head"><h2>Bảng thống kê mô tả ({{ "{:,}".format(eda.n_total).replace(",", ".") }} hồ sơ sạch)</h2></div>
+            <div class="table-wrap">
+              <table class="tbl">
+                <thead><tr><th>Mã</th><th style="text-align:left;">Thuộc tính</th><th>Đơn vị</th><th>Min</th><th>Max</th><th>Trung bình</th><th>Độ lệch chuẩn</th><th>TB nhóm 0</th><th>TB nhóm 1</th><th>Pearson r</th></tr></thead>
                 <tbody>
                   {% for s in eda.feature_stats %}
                   <tr>
                     <td><strong>{{ s.code }}</strong></td><td style="text-align:left;">{{ s.label }}</td><td>{{ s.unit }}</td>
-                    <td>{{ s.min }}</td><td>{{ s.max }}</td><td>{{ s.mean }}</td><td>{{ s.std }}</td>
-                    <td>{{ s.mean_0 }}</td><td>{{ s.mean_1 }}</td><td><strong>{{ '+' if s.corr > 0 else '' }}{{ s.corr }}</strong></td>
+                    <td>{{ ('%.1f'|format(s.min)).replace('.', ',') }}</td>
+                    <td>{{ ('%.1f'|format(s.max)).replace('.', ',') }}</td>
+                    <td>{{ ('%.2f'|format(s.mean)).replace('.', ',') }}</td>
+                    <td>{{ ('%.2f'|format(s.std)).replace('.', ',') }}</td>
+                    <td>{{ ('%.2f'|format(s.mean_0)).replace('.', ',') }}</td>
+                    <td>{{ ('%.2f'|format(s.mean_1)).replace('.', ',') }}</td>
+                    <td><strong>{{ '+' if s.corr > 0 else '' }}{{ ('%.3f'|format(s.corr)).replace('.', ',') }}</strong></td>
                   </tr>
                   {% endfor %}
                 </tbody>
@@ -546,39 +528,58 @@
     </div>
   </div>
 
-  <!-- Modal thêm hồ sơ -->
+  <!-- Hộp thêm hồ sơ mới: ĐỂ TRỐNG HOÀN TOÀN, bắt buộc người dùng tự nhập (A7, C8) -->
   <div id="new_patient_modal" class="modal-backdrop">
-    <div class="bg-white rounded-2xl border border-slate-200 shadow-xl w-full max-w-2xl max-h-[92vh] overflow-y-auto p-6">
-      <div class="flex items-center justify-between mb-4">
-        <h2 class="text-[16px] font-bold text-slate-900">Thêm hồ sơ mới</h2>
-        <button type="button" onclick="closeNewPatientModal()" class="px-2.5 py-1 rounded-lg border border-slate-200 text-[12px] text-slate-600 hover:bg-slate-50">Đóng</button>
+    <div class="modal-box">
+      <div class="panel-head">
+        <h2>Thêm hồ sơ bệnh nhân mới</h2>
+        <button type="button" class="btn-outline" onclick="closeNewPatientModal()">Đóng</button>
       </div>
-      <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 mb-3">
-        <div><label class="block text-[12px] text-slate-600 mb-1">Mã BN *</label><input type="text" id="np_id" placeholder="BN-011" class="w-full h-9 px-3 rounded-xl border border-slate-200 text-[13px]" /></div>
-        <div><label class="block text-[12px] text-slate-600 mb-1">Họ tên *</label><input type="text" id="np_name" placeholder="Phạm Minh An" class="w-full h-9 px-3 rounded-xl border border-slate-200 text-[13px]" /></div>
+      <div class="grid-2" style="margin-bottom:10px;">
+        <div class="field"><label>Mã bệnh nhân *</label><input type="text" id="np_id" class="input" placeholder="Ví dụ: BN-011" /></div>
+        <div class="field"><label>Họ và tên *</label><input type="text" id="np_name" class="input" placeholder="Nhập họ tên bệnh nhân" /></div>
       </div>
-      <div class="grid grid-cols-2 sm:grid-cols-3 gap-3">
-        <div><label class="block text-[11.5px] text-slate-500 mb-1">Tuổi</label><input type="number" id="np_age_years" value="50" min="18" max="100" class="w-full h-9 px-2.5 rounded-xl border border-slate-200 text-[13px]" /></div>
-        <div><label class="block text-[11.5px] text-slate-500 mb-1">Giới tính</label><select id="np_gender" class="w-full h-9 px-2 rounded-xl border border-slate-200 text-[13px] bg-white"><option value="1">Nam</option><option value="0">Nữ</option></select></div>
-        <div><label class="block text-[11.5px] text-slate-500 mb-1">Cao (cm)</label><input type="number" id="np_height" value="168" min="120" max="220" class="w-full h-9 px-2.5 rounded-xl border border-slate-200 text-[13px]" /></div>
-        <div><label class="block text-[11.5px] text-slate-500 mb-1">Nặng (kg)</label><input type="number" id="np_weight" value="72" min="30" max="200" step="0.5" class="w-full h-9 px-2.5 rounded-xl border border-slate-200 text-[13px]" /></div>
-        <div><label class="block text-[11.5px] text-slate-500 mb-1">HA tâm thu</label><input type="number" id="np_ap_hi" value="130" min="70" max="240" class="w-full h-9 px-2.5 rounded-xl border border-slate-200 text-[13px]" /></div>
-        <div><label class="block text-[11.5px] text-slate-500 mb-1">HA tâm trương</label><input type="number" id="np_ap_lo" value="85" min="40" max="160" class="w-full h-9 px-2.5 rounded-xl border border-slate-200 text-[13px]" /></div>
-        <div><label class="block text-[11.5px] text-slate-500 mb-1">Cholesterol</label><select id="np_cholesterol" class="w-full h-9 px-2 rounded-xl border border-slate-200 text-[13px] bg-white"><option value="1">1 - Thường</option><option value="2">2 - Cao</option><option value="3">3 - Rất cao</option></select></div>
-        <div><label class="block text-[11.5px] text-slate-500 mb-1">Đường huyết</label><select id="np_gluc" class="w-full h-9 px-2 rounded-xl border border-slate-200 text-[13px] bg-white"><option value="1">1 - Thường</option><option value="2">2 - Cao</option><option value="3">3 - Rất cao</option></select></div>
-        <div><label class="block text-[11.5px] text-slate-500 mb-1">Hút thuốc</label><select id="np_smoke" class="w-full h-9 px-2 rounded-xl border border-slate-200 text-[13px] bg-white"><option value="0">Không</option><option value="1">Có</option></select></div>
-        <div><label class="block text-[11.5px] text-slate-500 mb-1">Rượu bia</label><select id="np_alco" class="w-full h-9 px-2 rounded-xl border border-slate-200 text-[13px] bg-white"><option value="0">Không</option><option value="1">Có</option></select></div>
-        <div><label class="block text-[11.5px] text-slate-500 mb-1">Vận động</label><select id="np_active" class="w-full h-9 px-2 rounded-xl border border-slate-200 text-[13px] bg-white"><option value="1">Đều đặn</option><option value="0">Ít</option></select></div>
+      <div class="form-grid">
+        <div class="field"><label>Tuổi (năm) *</label><input type="number" id="np_age_years" class="input" min="18" max="100" placeholder="30 đến 65" /></div>
+        <div class="field"><label>Giới tính *</label><select id="np_gender" class="select"><option value="">Chọn giới tính</option><option value="1">Nam</option><option value="0">Nữ</option></select></div>
+        <div class="field"><label>Chiều cao (cm) *</label><input type="number" id="np_height" class="input" min="120" max="220" placeholder="Ví dụ: 168" /></div>
+        <div class="field"><label>Cân nặng (kg) *</label><input type="number" id="np_weight" class="input" min="30" max="200" step="0.5" placeholder="Ví dụ: 65" /></div>
+        <div class="field"><label>Huyết áp tâm thu (mmHg) *</label><input type="number" id="np_ap_hi" class="input" min="70" max="240" placeholder="Ví dụ: 125" /></div>
+        <div class="field"><label>Huyết áp tâm trương (mmHg) *</label><input type="number" id="np_ap_lo" class="input" min="40" max="160" placeholder="Ví dụ: 80" /></div>
+        <div class="field"><label>Cholesterol (thang 1 đến 3) *</label><select id="np_cholesterol" class="select"><option value="">Chọn mức</option><option value="1">Mức 1 (bình thường)</option><option value="2">Mức 2 (trên bình thường)</option><option value="3">Mức 3 (cao)</option></select></div>
+        <div class="field"><label>Đường huyết (thang 1 đến 3) *</label><select id="np_gluc" class="select"><option value="">Chọn mức</option><option value="1">Mức 1 (bình thường)</option><option value="2">Mức 2 (trên bình thường)</option><option value="3">Mức 3 (cao)</option></select></div>
+        <div class="field"><label>Hút thuốc lá *</label><select id="np_smoke" class="select"><option value="">Chọn</option><option value="0">Không</option><option value="1">Có</option></select></div>
+        <div class="field"><label>Uống rượu bia *</label><select id="np_alco" class="select"><option value="">Chọn</option><option value="0">Không</option><option value="1">Có</option></select></div>
+        <div class="field"><label>Vận động thể chất *</label><select id="np_active" class="select"><option value="">Chọn</option><option value="1">Thường xuyên</option><option value="0">Ít vận động</option></select></div>
       </div>
-      <div id="np_error" class="text-[12.5px] text-red-600 mt-3"></div>
-      <div class="flex justify-end gap-2 mt-4">
-        <button type="button" onclick="closeNewPatientModal()" class="px-4 py-2 rounded-xl border border-slate-200 text-[13px] text-slate-700 hover:bg-slate-50">Hủy</button>
-        <button type="button" onclick="submitNewPatient()" class="px-4 py-2 rounded-xl bg-brand-500 hover:bg-brand-600 text-white text-[13px] font-medium">Lưu</button>
+      <div id="np_error" style="color:#b91c1c; font-size:13px; margin-top:8px;"></div>
+      <div class="row-gap" style="justify-content:flex-end; margin-top:12px;">
+        <button type="button" class="btn-outline" onclick="closeNewPatientModal()">Hủy</button>
+        <button type="button" class="btn" onclick="submitNewPatient()">Lưu hồ sơ</button>
       </div>
     </div>
   </div>
 
-  <div id="toast_banner" class="hidden fixed bottom-5 right-5 z-[1000] max-w-md px-4 py-3 rounded-xl shadow-lg border text-[13px] font-medium"></div>
+  <!-- Hộp Xem thông số & Các chỉ số tác động mạnh nhất -->
+  <div id="params_modal" class="modal-backdrop" onclick="if(event.target===this) closeParamsModal()">
+    <div class="modal-box">
+      <div class="panel-head">
+        <div>
+          <h2 id="pm_title">Thông số bệnh nhân</h2>
+          <div id="pm_sub" class="muted">--</div>
+        </div>
+        <button type="button" class="btn-outline" onclick="closeParamsModal()">Đóng</button>
+      </div>
+      <div id="pm_grid" class="param-grid"></div>
+      <div style="padding-top:10px; border-top:1px solid #e5e7eb;">
+        <div class="sub-title">Các chỉ số tác động mạnh nhất đến điểm sàng lọc</div>
+        <div class="muted" style="margin-bottom:8px;">Màu đỏ làm tăng điểm, màu xanh làm giảm điểm theo tương quan thống kê của mô hình.</div>
+        <canvas id="xaiCanvas" width="720" height="290"></canvas>
+      </div>
+    </div>
+  </div>
+
+  <div id="toast_banner" class="toast"></div>
   <div id="print_sheet"></div>
 
   <script>

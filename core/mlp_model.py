@@ -659,10 +659,27 @@ def phan_tich_du_lieu_eda(csv_path=TRAIN_CSV_PATH, scatter_limit=500):
     scatter = {code: [round(float(v), 2) for v in X[pick, i]] for i, code in enumerate(FEATURE_NAMES)}
     scatter["y"] = [int(v) for v in y[pick]]
 
+    # Tỷ lệ mắc bệnh tim theo nhóm tuổi trên toàn bộ 68.600 mẫu sạch
+    ages = X[:, 0]
+    age_bins = [
+        ("< 45", ages < 45),
+        ("45 - 49", (ages >= 45) & (ages < 50)),
+        ("50 - 54", (ages >= 50) & (ages < 55)),
+        ("55 - 59", (ages >= 55) & (ages < 60)),
+        ("≥ 60", ages >= 60),
+    ]
+    age_group_rates = []
+    for lbl, mask in age_bins:
+        cnt = int(np.sum(mask))
+        pos = int(np.sum((y == 1) & mask))
+        rate = round(pos * 100.0 / max(1, cnt), 1)
+        age_group_rates.append({"group": lbl, "total": cnt, "positive": pos, "rate": rate})
+
     return {
         "n_raw": n_raw, "n_removed": n_removed, "n_total": n_total, "n_features": len(FEATURE_NAMES),
         "n_class_0": n0, "n_class_1": n1,
         "pct_class_0": round(n0 * 100 / n_total, 1), "pct_class_1": round(n1 * 100 / n_total, 1),
         "feature_stats": feature_stats, "correlations": correlations,
         "distributions": distributions, "scatter": scatter,
+        "age_group_rates": age_group_rates,
     }
