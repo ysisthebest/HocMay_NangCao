@@ -11,12 +11,7 @@
     <!-- Thanh điều hướng trái có màu sắc & hiệu ứng nổi bật -->
     <aside class="sidebar">
       <div class="sidebar-brand">
-        <img src="/logo.png" alt="Logo" class="brand-logo" onerror="this.style.display='none'; document.getElementById('brand_fallback').style.display='inline-flex';" />
-        <span id="brand_fallback" class="brand-dot" style="display:none;">
-          <svg width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.4" viewBox="0 0 24 24">
-            <path stroke-linecap="round" stroke-linejoin="round" d="M4.318 6.318a4.5 4.5 0 000 6.364L12 20.364l7.682-7.682a4.5 4.5 0 00-6.364-6.364L12 7.636l-1.318-1.318a4.5 4.5 0 00-6.364 0z"/>
-          </svg>
-        </span>
+        <span class="brand-mono">TVT</span>
         <span>Sàng lọc tim mạch</span>
       </div>
       <div class="sidebar-body">
@@ -32,7 +27,7 @@
           </button>
           <button class="nav-item tab-btn" data-tab="tab-history" onclick="switchTab('tab-history')">
             <svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"/></svg>
-            <span>Hồ sơ khám</span>
+            <span>Ghi chú và lịch sử</span>
           </button>
         </div>
         <div class="nav-group">
@@ -57,7 +52,7 @@
       <div class="mobile-nav">
         <button class="pill-btn" onclick="switchTab('tab-screen')">Sàng lọc</button>
         <button class="pill-btn" onclick="switchTab('tab-whatif')">Thử thay đổi</button>
-        <button class="pill-btn" onclick="switchTab('tab-history')">Hồ sơ khám</button>
+        <button class="pill-btn" onclick="switchTab('tab-history')">Ghi chú</button>
         <button class="pill-btn" onclick="switchTab('tab-eval')">Đánh giá</button>
         <button class="pill-btn" onclick="switchTab('tab-eda')">Dữ liệu</button>
       </div>
@@ -144,7 +139,7 @@
                     <div class="row-gap">
                       <button type="button" class="btn-outline" onclick="openParamsModal()">Xem thông số</button>
                       <button type="button" class="btn-outline" onclick="switchTab('tab-whatif')">Thử thay đổi chỉ số</button>
-                      <button type="button" class="btn-outline" onclick="switchTab('tab-history')">Hồ sơ khám</button>
+                      <button type="button" class="btn-outline" onclick="switchTab('tab-history')">Ghi chú</button>
                       <button type="button" class="btn" onclick="printScreeningSheet()">In phiếu A4</button>
                     </div>
                   </div>
@@ -155,7 +150,7 @@
                     <span id="res_formula" class="muted">Ngưỡng ưu tiên khám đang áp dụng: 0,50</span>
                   </div>
 
-                  <!-- Cảnh báo tuổi ngoài 30-65 (A6) -->
+                  <!-- Cảnh báo tuổi ngoài 30-65 -->
                   <div id="age_warning_box" class="alert-warn hidden"></div>
 
                   <div style="margin-top:14px;">
@@ -170,6 +165,9 @@
 
         <!-- ==================== 2. THỬ THAY ĐỔI CHỈ SỐ (WHAT-IF) ==================== -->
         <section id="tab-whatif" class="tab-pane">
+          <div class="note-box">
+            Kéo thanh trượt hoặc đổi các yếu tố bên trái để xem điểm sàng lọc thay đổi thế nào khi bệnh nhân hạ huyết áp, giảm cân hoặc thay đổi thói quen. Thao tác ở đây chỉ để thử nghiệm, không ghi đè hồ sơ gốc.
+          </div>
           <div class="grid-2">
             <div class="panel" style="margin-bottom:0;">
               <div class="panel-head">
@@ -257,210 +255,90 @@
 
         <!-- ==================== 3. GHI CHÚ VÀ LỊCH SỬ ==================== -->
         <section id="tab-history" class="tab-pane">
-          <div class="summary-bar" style="margin-bottom:12px;">
+          <div class="summary-bar" style="margin-bottom:14px;">
             <span id="hist_patient_banner">Đang xem hồ sơ: --</span>
-            <span id="hist_followup_badge" class="st-chip">Chưa có lịch tái khám</span>
           </div>
 
-          <div class="sub-tabs">
-            <button type="button" class="sub-tab-btn active" data-sub="sub-vitals" onclick="switchSubTab('sub-vitals', this)">Chỉ số đo và xu hướng</button>
-            <button type="button" class="sub-tab-btn" data-sub="sub-clinical" onclick="switchSubTab('sub-clinical', this)">Khám lâm sàng và chẩn đoán</button>
-            <button type="button" class="sub-tab-btn" data-sub="sub-followup" onclick="switchSubTab('sub-followup', this)">Tái khám và lịch sử</button>
-          </div>
-
-          <!-- Sub-tab 1: Chỉ số đo khám -->
-          <div id="sub-vitals" class="sub-pane active">
-            <div class="grid-2">
+          <div class="grid-2">
+            <div>
               <div class="panel">
                 <div class="panel-head">
-                  <h2>Nhập chỉ số đo khám</h2>
-                  <span id="vt_bmi_preview" class="muted">BMI: --</span>
+                  <h2>Ghi chú của bác sĩ</h2>
+                  <span id="clinical_save_status" class="muted"></span>
+                </div>
+                <div class="form-grid" style="margin-bottom:10px;">
+                  <div class="field">
+                    <label>Trạng thái ca khám</label>
+                    <select id="cl_status" class="select">
+                      {% for st in statuses %}<option value="{{ st }}">{{ st }}</option>{% endfor %}
+                    </select>
+                  </div>
+                  <div class="field">
+                    <label>Hướng xử lý</label>
+                    <select id="cl_action" class="select">
+                      <option value="">Chọn hướng xử lý</option>
+                      <option value="Tư vấn điều chỉnh lối sống">Tư vấn điều chỉnh lối sống</option>
+                      <option value="Theo dõi huyết áp tại nhà">Theo dõi huyết áp tại nhà</option>
+                      <option value="Chỉ định xét nghiệm mỡ máu, đường huyết">Chỉ định xét nghiệm mỡ máu, đường huyết</option>
+                      <option value="Chuyển chuyên khoa tim mạch">Chuyển chuyên khoa tim mạch</option>
+                      <option value="Hẹn tái khám định kỳ">Hẹn tái khám định kỳ</option>
+                    </select>
+                  </div>
+                  <div class="field">
+                    <label>Chèn ghi chú mẫu</label>
+                    <select id="cl_template" class="select" onchange="insertNoteTemplate()">
+                      <option value="">Chọn mẫu có sẵn</option>
+                      {% for tpl in note_templates %}<option value="{{ tpl }}">{{ tpl }}</option>{% endfor %}
+                    </select>
+                  </div>
+                </div>
+                <textarea id="cl_note" rows="3" class="textarea" placeholder="Nhập ghi chú lâm sàng..."></textarea>
+                <div class="row-gap" style="justify-content:flex-end; margin-top:10px;">
+                  <button type="button" class="btn" onclick="saveClinicalInfo()">Lưu ghi chú</button>
+                </div>
+              </div>
+
+              <div class="panel">
+                <div class="panel-head">
+                  <h2>Chỉnh sửa chỉ số gốc của hồ sơ</h2>
+                  <span id="feat_save_status" class="muted"></span>
                 </div>
                 <div class="form-grid">
-                  <div class="field"><label>HA tâm thu (mmHg) *</label><input type="number" id="vt_ap_hi" class="input" min="70" max="260" /></div>
-                  <div class="field"><label>HA tâm trương (mmHg) *</label><input type="number" id="vt_ap_lo" class="input" min="40" max="170" /></div>
-                  <div class="field"><label>Nhịp tim (lần/phút)</label><input type="number" id="vt_hr" class="input" min="30" max="220" placeholder="72" /></div>
-                  <div class="field"><label>Nhiệt độ (°C)</label><input type="number" id="vt_temp" class="input" min="34" max="42.5" step="0.1" placeholder="36.6" /></div>
-                  <div class="field"><label>SpO2 (%)</label><input type="number" id="vt_spo2" class="input" min="50" max="100" placeholder="98" /></div>
-                  <div class="field"><label>Nhịp thở (lần/phút)</label><input type="number" id="vt_resp" class="input" min="6" max="60" placeholder="16" /></div>
-                  <div class="field"><label>Cân nặng (kg) *</label><input type="number" id="vt_weight" class="input" min="30" max="200" step="0.5" oninput="updateVitalsBmiPreview()" /></div>
-                  <div class="field"><label>Chiều cao (cm) *</label><input type="number" id="vt_height" class="input" min="120" max="220" oninput="updateVitalsBmiPreview()" /></div>
-                  <div class="field"><label>Vòng eo (cm)</label><input type="number" id="vt_waist" class="input" min="40" max="200" step="0.5" placeholder="82" /></div>
+                  <div class="field"><label>Tuổi (năm)</label><input type="number" id="f_age_years" class="input" min="18" max="100" onchange="predictNow(false)" /></div>
+                  <div class="field"><label>Giới tính</label><select id="f_gender" class="select" onchange="predictNow(false)"><option value="1">Nam</option><option value="0">Nữ</option></select></div>
+                  <div class="field"><label>Chiều cao (cm)</label><input type="number" id="f_height" class="input" min="120" max="220" onchange="predictNow(false)" /></div>
+                  <div class="field"><label>Cân nặng (kg)</label><input type="number" id="f_weight" class="input" min="30" max="200" step="0.5" onchange="predictNow(false)" /></div>
+                  <div class="field"><label>Huyết áp tâm thu (mmHg)</label><input type="number" id="f_ap_hi" class="input" min="70" max="240" onchange="predictNow(false)" /></div>
+                  <div class="field"><label>Huyết áp tâm trương (mmHg)</label><input type="number" id="f_ap_lo" class="input" min="40" max="160" onchange="predictNow(false)" /></div>
+                  <div class="field"><label>Cholesterol (mức 1 đến 3)</label><select id="f_cholesterol" class="select" onchange="predictNow(false)"><option value="1">Mức 1 (bình thường)</option><option value="2">Mức 2 (trên bình thường)</option><option value="3">Mức 3 (cao)</option></select></div>
+                  <div class="field"><label>Đường huyết (mức 1 đến 3)</label><select id="f_gluc" class="select" onchange="predictNow(false)"><option value="1">Mức 1 (bình thường)</option><option value="2">Mức 2 (trên bình thường)</option><option value="3">Mức 3 (cao)</option></select></div>
+                  <div class="field"><label>Hút thuốc lá</label><select id="f_smoke" class="select" onchange="predictNow(false)"><option value="0">Không</option><option value="1">Có</option></select></div>
+                  <div class="field"><label>Uống rượu bia</label><select id="f_alco" class="select" onchange="predictNow(false)"><option value="0">Không</option><option value="1">Có</option></select></div>
+                  <div class="field"><label>Vận động thể chất</label><select id="f_active" class="select" onchange="predictNow(false)"><option value="0">Ít vận động</option><option value="1">Thường xuyên</option></select></div>
                 </div>
                 <div class="row-gap" style="justify-content:flex-end; margin-top:12px;">
-                  <button type="button" class="btn" onclick="saveVitalsRecord()">Lưu chỉ số</button>
+                  <button type="button" class="btn" onclick="saveCurrentFeatures()">Lưu chỉ số và ghi lịch sử</button>
+                </div>
+              </div>
+            </div>
+
+            <div>
+              <div class="panel">
+                <div class="panel-head"><h2>Lịch sử sàng lọc của bệnh nhân</h2></div>
+                <div id="history_compare_box" class="compare-summary hidden"></div>
+                <div class="table-wrap">
+                  <table class="tbl" id="history_tbl">
+                    <thead><tr><th>Thời gian</th><th>Điểm</th><th>Ngưỡng</th><th>Mức ưu tiên</th></tr></thead>
+                    <tbody id="history_tbody"><tr><td colspan="4" class="muted">Chưa có lịch sử lưu</td></tr></tbody>
+                  </table>
                 </div>
               </div>
 
               <div class="panel">
-                <div class="panel-head"><h2>Xu hướng huyết áp và nhịp tim</h2></div>
-                <div id="vitals_alerts_box" class="vital-alert-list"></div>
-                <canvas id="vitalsTrendCanvas" width="560" height="245"></canvas>
-              </div>
-            </div>
-
-            <div class="panel" style="margin-bottom:0;">
-              <div class="panel-head"><h2>Lịch sử đo</h2></div>
-              <div class="table-wrap">
-                <table class="tbl">
-                  <thead><tr><th>Thời gian</th><th>Huyết áp</th><th>Nhịp tim</th><th>Nhiệt độ</th><th>SpO2</th><th>Nhịp thở</th><th>BMI</th><th>Vòng eo</th><th>Cảnh báo</th></tr></thead>
-                  <tbody id="vitals_tbody"><tr><td colspan="9" class="muted">Chưa có lần đo nào</td></tr></tbody>
-                </table>
-              </div>
-            </div>
-          </div>
-
-          <!-- Sub-tab 2: Khám lâm sàng, tiền sử, ICD-10, ESC/AHA, Red flags -->
-          <div id="sub-clinical" class="sub-pane">
-            <div id="redflag_alert_banner" class="redflag-banner hidden"></div>
-
-            <div class="grid-2">
-              <div class="panel">
-                <div class="panel-head"><h2>Khám lâm sàng và tiền sử</h2></div>
-                <div class="field" style="margin-bottom:8px;"><label>Lý do vào khám / triệu chứng chính</label><input type="text" id="cr_chief" class="input" placeholder="Ví dụ: Đau tức ngực trái khi gắng sức, hồi hộp..." /></div>
-                <div class="field" style="margin-bottom:8px;"><label>Bệnh sử hiện tại</label><textarea id="cr_hpi" rows="2" class="textarea" placeholder="Diễn biến triệu chứng, thời gian khởi phát..."></textarea></div>
-                <div class="field" style="margin-bottom:8px;"><label>Tiền sử bệnh (tim mạch, tăng huyết áp, đái tháo đường...)</label><textarea id="cr_history" rows="2" class="textarea" placeholder="Ghi nhận các bệnh lý nền đã chẩn đoán..."></textarea></div>
-                <div class="grid-2" style="gap:10px; margin-bottom:8px;">
-                  <div class="field"><label>Dị ứng thuốc</label><input type="text" id="cr_allergies" class="input" placeholder="Không ghi nhận / tên thuốc" /></div>
-                  <div class="field"><label>Phẫu thuật trước đây</label><input type="text" id="cr_surgeries" class="input" placeholder="Không / tên thủ thuật" /></div>
-                </div>
-                <div class="field" style="margin-bottom:8px;"><label>Thuốc đang sử dụng</label><input type="text" id="cr_meds" class="input" placeholder="Ví dụ: Amlodipine 5mg, Atorvastatin 20mg..." /></div>
-                <div class="field"><label>Chế độ ăn và yếu tố lối sống</label><input type="text" id="cr_diet" class="input" placeholder="Ăn mặn, nhiều dầu mỡ, ít rau xanh..." /></div>
-              </div>
-
-              <div class="panel">
-                <div class="panel-head">
-                  <h2>Chẩn đoán, phân tầng ESC/AHA và dấu hiệu nguy hiểm</h2>
-                  <span id="record_save_status" class="muted"></span>
-                </div>
-                <div class="field" style="margin-bottom:10px;">
-                  <label>Mã chẩn đoán ICD-10</label>
-                  <select id="cr_icd" class="select">
-                    <option value="">Chọn mã ICD-10</option>
-                    {% for item in icd10_options %}{% if item %}<option value="{{ item }}">{{ item }}</option>{% endif %}{% endfor %}
-                  </select>
-                </div>
-                <div class="field" style="margin-bottom:10px;">
-                  <label>Chẩn đoán sơ bộ / xác định</label>
-                  <textarea id="cr_diag" rows="2" class="textarea" placeholder="Nhập chẩn đoán của bác sĩ..."></textarea>
-                </div>
-                <div class="field" style="margin-bottom:12px;">
-                  <label>Phân tầng nguy cơ theo khuyến cáo ESC/AHA</label>
-                  <select id="cr_esc" class="select">
-                    <option value="">Chọn mức phân tầng</option>
-                    {% for lv in esc_levels %}{% if lv %}<option value="{{ lv }}">{{ lv }}</option>{% endif %}{% endfor %}
-                  </select>
-                </div>
-
-                <div class="sub-title" style="color:#b91c1c;">Dấu hiệu cảnh báo khẩn (Red flags)</div>
-                <div class="checkbox-grid" id="redflag_checks">
-                  <label class="chk-item"><input type="checkbox" value="Đau ngực cấp" onchange="updateRedFlagBanner()" /> Đau ngực cấp</label>
-                  <label class="chk-item"><input type="checkbox" value="Khó thở nặng" onchange="updateRedFlagBanner()" /> Khó thở nặng</label>
-                  <label class="chk-item"><input type="checkbox" value="Huyết áp rất cao (>= 180/120)" onchange="updateRedFlagBanner()" /> Huyết áp rất cao (&ge; 180/120)</label>
-                  <label class="chk-item"><input type="checkbox" value="Ngất hoặc choáng váng" onchange="updateRedFlagBanner()" /> Ngất hoặc choáng váng</label>
-                </div>
-
-                <div class="row-gap" style="justify-content:flex-end; margin-top:12px;">
-                  <button type="button" class="btn" onclick="saveClinicalRecord()">Lưu hồ sơ lâm sàng</button>
-                </div>
-              </div>
-            </div>
-          </div>
-
-          <!-- Sub-tab 3: Tái khám, ghi chú, lịch sử khám & chỉnh sửa chỉ số -->
-          <div id="sub-followup" class="sub-pane">
-            <div class="grid-2">
-              <div>
-                <div class="panel">
-                  <div class="panel-head">
-                    <h2>Ghi chú và lịch hẹn tái khám</h2>
-                    <span id="clinical_save_status" class="muted"></span>
-                  </div>
-                  <div class="form-grid" style="margin-bottom:10px;">
-                    <div class="field">
-                      <label>Trạng thái ca khám</label>
-                      <select id="cl_status" class="select">
-                        {% for st in statuses %}<option value="{{ st }}">{{ st }}</option>{% endfor %}
-                      </select>
-                    </div>
-                    <div class="field">
-                      <label>Hướng xử lý</label>
-                      <select id="cl_action" class="select">
-                        <option value="">Chọn hướng xử lý</option>
-                        <option value="Tư vấn điều chỉnh lối sống">Tư vấn điều chỉnh lối sống</option>
-                        <option value="Theo dõi huyết áp tại nhà">Theo dõi huyết áp tại nhà</option>
-                        <option value="Chỉ định xét nghiệm mỡ máu, đường huyết">Chỉ định xét nghiệm mỡ máu, đường huyết</option>
-                        <option value="Chuyển chuyên khoa tim mạch">Chuyển chuyên khoa tim mạch</option>
-                        <option value="Hẹn tái khám định kỳ">Hẹn tái khám định kỳ</option>
-                      </select>
-                    </div>
-                    <div class="field">
-                      <label>Ngày hẹn tái khám</label>
-                      <input type="date" id="cr_followup_date" class="input" />
-                    </div>
-                  </div>
-                  <div class="grid-2" style="gap:10px; margin-bottom:10px;">
-                    <div class="field">
-                      <label>Nhắc hẹn tái khám</label>
-                      <input type="text" id="cr_followup_note" class="input" placeholder="Ví dụ: Mang theo sổ đo huyết áp, nhịn ăn xét nghiệm..." />
-                    </div>
-                    <div class="field">
-                      <label>Chèn ghi chú mẫu</label>
-                      <select id="cl_template" class="select" onchange="insertNoteTemplate()">
-                        <option value="">Chọn mẫu có sẵn</option>
-                        {% for tpl in note_templates %}<option value="{{ tpl }}">{{ tpl }}</option>{% endfor %}
-                      </select>
-                    </div>
-                  </div>
-                  <textarea id="cl_note" rows="3" class="textarea" placeholder="Nhập ghi chú lâm sàng..."></textarea>
-                  <div class="row-gap" style="justify-content:flex-end; margin-top:10px;">
-                    <button type="button" class="btn" onclick="saveClinicalInfo()">Lưu ghi chú và lịch hẹn</button>
-                  </div>
-                </div>
-
-                <div class="panel">
-                  <div class="panel-head">
-                    <h2>Chỉnh sửa chỉ số gốc của hồ sơ</h2>
-                    <span id="feat_save_status" class="muted"></span>
-                  </div>
-                  <div class="form-grid">
-                    <div class="field"><label>Tuổi (năm)</label><input type="number" id="f_age_years" class="input" min="18" max="100" onchange="predictNow(false)" /></div>
-                    <div class="field"><label>Giới tính</label><select id="f_gender" class="select" onchange="predictNow(false)"><option value="1">Nam</option><option value="0">Nữ</option></select></div>
-                    <div class="field"><label>Chiều cao (cm)</label><input type="number" id="f_height" class="input" min="120" max="220" onchange="predictNow(false)" /></div>
-                    <div class="field"><label>Cân nặng (kg)</label><input type="number" id="f_weight" class="input" min="30" max="200" step="0.5" onchange="predictNow(false)" /></div>
-                    <div class="field"><label>Huyết áp tâm thu (mmHg)</label><input type="number" id="f_ap_hi" class="input" min="70" max="240" onchange="predictNow(false)" /></div>
-                    <div class="field"><label>Huyết áp tâm trương (mmHg)</label><input type="number" id="f_ap_lo" class="input" min="40" max="160" onchange="predictNow(false)" /></div>
-                    <div class="field"><label>Cholesterol (mức 1 đến 3)</label><select id="f_cholesterol" class="select" onchange="predictNow(false)"><option value="1">Mức 1 (bình thường)</option><option value="2">Mức 2 (trên bình thường)</option><option value="3">Mức 3 (cao)</option></select></div>
-                    <div class="field"><label>Đường huyết (mức 1 đến 3)</label><select id="f_gluc" class="select" onchange="predictNow(false)"><option value="1">Mức 1 (bình thường)</option><option value="2">Mức 2 (trên bình thường)</option><option value="3">Mức 3 (cao)</option></select></div>
-                    <div class="field"><label>Hút thuốc lá</label><select id="f_smoke" class="select" onchange="predictNow(false)"><option value="0">Không</option><option value="1">Có</option></select></div>
-                    <div class="field"><label>Uống rượu bia</label><select id="f_alco" class="select" onchange="predictNow(false)"><option value="0">Không</option><option value="1">Có</option></select></div>
-                    <div class="field"><label>Vận động thể chất</label><select id="f_active" class="select" onchange="predictNow(false)"><option value="0">Ít vận động</option><option value="1">Thường xuyên</option></select></div>
-                  </div>
-                  <div class="row-gap" style="justify-content:flex-end; margin-top:12px;">
-                    <button type="button" class="btn" onclick="saveCurrentFeatures()">Lưu chỉ số và ghi lịch sử</button>
-                  </div>
-                </div>
-              </div>
-
-              <div>
-                <div class="panel">
-                  <div class="panel-head"><h2>Lịch sử sàng lọc và so sánh các lần khám</h2></div>
-                  <div id="history_compare_box" class="compare-summary hidden"></div>
-                  <div class="table-wrap">
-                    <table class="tbl" id="history_tbl">
-                      <thead><tr><th>Thời gian</th><th>Điểm</th><th>Ngưỡng</th><th>Mức ưu tiên</th></tr></thead>
-                      <tbody id="history_tbody"><tr><td colspan="4" class="muted">Chưa có lịch sử lưu</td></tr></tbody>
-                    </table>
-                  </div>
-                </div>
-
-                <!-- Nút Xóa hồ sơ tách riêng ở cuối -->
-                <div class="panel">
-                  <div class="panel-head" style="margin-bottom:8px;"><h2>Xóa hồ sơ</h2></div>
-                  <div class="row-gap" style="justify-content:space-between;">
-                    <span class="muted">Xóa vĩnh viễn hồ sơ đang chọn và toàn bộ lịch sử khám liên quan.</span>
-                    <button type="button" class="btn-danger" onclick="deleteCurrentPatient()">Xóa hồ sơ này</button>
-                  </div>
+                <div class="panel-head" style="margin-bottom:8px;"><h2>Xóa hồ sơ</h2></div>
+                <div class="row-gap" style="justify-content:space-between;">
+                  <span class="muted">Xóa vĩnh viễn hồ sơ đang chọn và toàn bộ lịch sử khám liên quan.</span>
+                  <button type="button" class="btn-danger" onclick="deleteCurrentPatient()">Xóa hồ sơ này</button>
                 </div>
               </div>
             </div>
@@ -661,21 +539,21 @@
         <button type="button" class="btn-outline" onclick="closeNewPatientModal()">Đóng</button>
       </div>
       <div class="grid-2" style="margin-bottom:10px;">
-        <div class="field"><label>Mã bệnh nhân *</label><input type="text" id="np_id" class="input" placeholder="Ví dụ: BN-011" /></div>
-        <div class="field"><label>Họ và tên *</label><input type="text" id="np_name" class="input" placeholder="Nhập họ tên bệnh nhân" /></div>
+        <div class="field"><label>Mã bệnh nhân</label><input type="text" id="np_id" class="input" placeholder="Ví dụ: BN-011" /></div>
+        <div class="field"><label>Họ và tên</label><input type="text" id="np_name" class="input" placeholder="Nhập họ tên bệnh nhân" /></div>
       </div>
       <div class="form-grid">
-        <div class="field"><label>Tuổi (năm) *</label><input type="number" id="np_age_years" class="input" min="18" max="100" placeholder="30 đến 65" /></div>
-        <div class="field"><label>Giới tính *</label><select id="np_gender" class="select"><option value="">Chọn giới tính</option><option value="1">Nam</option><option value="0">Nữ</option></select></div>
-        <div class="field"><label>Chiều cao (cm) *</label><input type="number" id="np_height" class="input" min="120" max="220" placeholder="Ví dụ: 168" /></div>
-        <div class="field"><label>Cân nặng (kg) *</label><input type="number" id="np_weight" class="input" min="30" max="200" step="0.5" placeholder="Ví dụ: 65" /></div>
-        <div class="field"><label>Huyết áp tâm thu (mmHg) *</label><input type="number" id="np_ap_hi" class="input" min="70" max="240" placeholder="Ví dụ: 125" /></div>
-        <div class="field"><label>Huyết áp tâm trương (mmHg) *</label><input type="number" id="np_ap_lo" class="input" min="40" max="160" placeholder="Ví dụ: 80" /></div>
-        <div class="field"><label>Cholesterol (thang 1 đến 3) *</label><select id="np_cholesterol" class="select"><option value="">Chọn mức</option><option value="1">Mức 1 (bình thường)</option><option value="2">Mức 2 (trên bình thường)</option><option value="3">Mức 3 (cao)</option></select></div>
-        <div class="field"><label>Đường huyết (thang 1 đến 3) *</label><select id="np_gluc" class="select"><option value="">Chọn mức</option><option value="1">Mức 1 (bình thường)</option><option value="2">Mức 2 (trên bình thường)</option><option value="3">Mức 3 (cao)</option></select></div>
-        <div class="field"><label>Hút thuốc lá *</label><select id="np_smoke" class="select"><option value="">Chọn</option><option value="0">Không</option><option value="1">Có</option></select></div>
-        <div class="field"><label>Uống rượu bia *</label><select id="np_alco" class="select"><option value="">Chọn</option><option value="0">Không</option><option value="1">Có</option></select></div>
-        <div class="field"><label>Vận động thể chất *</label><select id="np_active" class="select"><option value="">Chọn</option><option value="1">Thường xuyên</option><option value="0">Ít vận động</option></select></div>
+        <div class="field"><label>Tuổi (năm)</label><input type="number" id="np_age_years" class="input" min="18" max="100" placeholder="30 đến 65" /></div>
+        <div class="field"><label>Giới tính</label><select id="np_gender" class="select"><option value="">Chọn giới tính</option><option value="1">Nam</option><option value="0">Nữ</option></select></div>
+        <div class="field"><label>Chiều cao (cm)</label><input type="number" id="np_height" class="input" min="120" max="220" placeholder="Ví dụ: 168" /></div>
+        <div class="field"><label>Cân nặng (kg)</label><input type="number" id="np_weight" class="input" min="30" max="200" step="0.5" placeholder="Ví dụ: 65" /></div>
+        <div class="field"><label>HA tâm thu (mmHg)</label><input type="number" id="np_ap_hi" class="input" min="70" max="240" placeholder="Ví dụ: 125" /></div>
+        <div class="field"><label>HA tâm trương (mmHg)</label><input type="number" id="np_ap_lo" class="input" min="40" max="160" placeholder="Ví dụ: 80" /></div>
+        <div class="field"><label>Cholesterol (mức 1–3)</label><select id="np_cholesterol" class="select"><option value="">Chọn mức</option><option value="1">Mức 1 (bình thường)</option><option value="2">Mức 2 (trên bình thường)</option><option value="3">Mức 3 (cao)</option></select></div>
+        <div class="field"><label>Đường huyết (mức 1–3)</label><select id="np_gluc" class="select"><option value="">Chọn mức</option><option value="1">Mức 1 (bình thường)</option><option value="2">Mức 2 (trên bình thường)</option><option value="3">Mức 3 (cao)</option></select></div>
+        <div class="field"><label>Hút thuốc lá</label><select id="np_smoke" class="select"><option value="">Chọn</option><option value="0">Không</option><option value="1">Có</option></select></div>
+        <div class="field"><label>Uống rượu bia</label><select id="np_alco" class="select"><option value="">Chọn</option><option value="0">Không</option><option value="1">Có</option></select></div>
+        <div class="field"><label>Vận động thể chất</label><select id="np_active" class="select"><option value="">Chọn</option><option value="1">Thường xuyên</option><option value="0">Ít vận động</option></select></div>
       </div>
       <div id="np_error" style="color:#b91c1c; font-size:13px; margin-top:8px;"></div>
       <div class="row-gap" style="justify-content:flex-end; margin-top:12px;">

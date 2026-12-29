@@ -20,11 +20,11 @@ from core.mlp_model import (
 )
 from core.model_artifact import SCHEMA_VERSION, load_model_artifact, save_model_artifact
 from core.patient_store import (
-    ESC_LEVELS, ICD10_OPTIONS, NOTE_TEMPLATES, VALID_STATUSES,
-    add_screening_record, add_vitals_record, bulk_import_patients, delete_patient,
-    get_clinical_record, get_patient, get_patient_history, get_vitals_history,
+    NOTE_TEMPLATES, VALID_STATUSES,
+    add_screening_record, bulk_import_patients, delete_patient,
+    get_patient, get_patient_history,
     init_db, kiem_tra_canh_bao_tuoi, list_patients, phan_tang_nguy_co,
-    phan_tich_khuyen_nghi, save_clinical_record, update_patient_clinical, upsert_patient,
+    phan_tich_khuyen_nghi, update_patient_clinical, upsert_patient,
 )
 
 app = Flask(__name__)
@@ -123,8 +123,18 @@ def _load_or_run_kfold():
     return data
 
 
+def _seed_screening_history_if_empty():
+    for p in list_patients():
+        if get_patient_history(p["id"], limit=1):
+            continue
+        pred = du_doan_1_nguoi(MODEL, p["features"], threshold=0.5)
+        tier, _ = phan_tang_nguy_co(pred["probability_pct"], 0.5)
+        add_screening_record(p["id"], pred["probability_pct"], pred["label"], tier, 0.5, MODEL["model_version"])
+
+
 init_db(seed_if_empty=True)
 MODEL = _load_or_init_model()
+_seed_screening_history_if_empty()
 EDA_DATA = phan_tich_du_lieu_eda()
 KFOLD_DATA = _load_or_run_kfold()
 
@@ -137,19 +147,37 @@ SUMMARY_KEYS = (
 )
 
 
+FIELD_LABELS_VI = {
+    "age_years": ("Tuổi", "tuổi"),
+    "gender": ("Giới tính", ""),
+    "height": ("Chiều cao", "cm"),
+    "weight": ("Cân nặng", "kg"),
+    "ap_hi": ("Huyết áp tâm thu", "mmHg"),
+    "ap_lo": ("Huyết áp tâm trương", "mmHg"),
+    "cholesterol": ("Cholesterol", ""),
+    "gluc": ("Đường huyết", ""),
+    "smoke": ("Hút thuốc lá", ""),
+    "alco": ("Uống rượu bia", ""),
+    "active": ("Vận động thể chất", ""),
+    "threshold": ("Ngưỡng ưu tiên khám", ""),
+}
+
+
 def _doc_so(val, ten, lo, hi):
+    label, unit = FIELD_LABELS_VI.get(ten, (ten, ""))
+    unit_suffix = f" {unit}" if unit else ""
     try:
         x = float(val)
     except (TypeError, ValueError):
-        raise ValueError(f"Trường '{ten}' phải là số hợp lệ.")
+        raise ValueError(f"{label} phải là số hợp lệ.")
     if not math.isfinite(x) or x < lo or x > hi:
-        raise ValueError(f"Trường '{ten}' phải nằm trong khoảng [{lo}, {hi}].")
+        raise ValueError(f"{label} phải nằm trong khoảng từ {lo} đến {hi}{unit_suffix}.")
     return x
 
 
 def _kiem_tra_features(raw):
     if not isinstance(raw, dict):
-        raise ValueError("Dữ liệu 'features' không hợp lệ.")
+        raise ValueError("Dữ liệu chỉ số đầu vào không hợp lệ.")
     bounds = {
         "age_years": (18, 100), "gender": (0, 1),
         "height": (120, 220), "weight": (30, 200),
@@ -160,11 +188,12 @@ def _kiem_tra_features(raw):
     clean = {}
     for k in RAW_INPUT_NAMES:
         if k not in raw:
-            raise ValueError(f"Thiếu chỉ số bắt buộc: '{k}'.")
+            label, _ = FIELD_LABELS_VI.get(k, (k, ""))
+            raise ValueError(f"Thiếu chỉ số bắt buộc: {label}.")
         lo, hi = bounds[k]
         clean[k] = _doc_so(raw[k], k, lo, hi)
     if clean["ap_hi"] <= clean["ap_lo"]:
-        raise ValueError("Huyết áp tâm thu (ap_hi) phải lớn hơn huyết áp tâm trương (ap_lo).")
+        raise ValueError("Huyết áp tâm thu phải lớn hơn huyết áp tâm trương.")
     return clean
 
 
@@ -179,6 +208,12 @@ def _score_patient(patient, threshold=0.5):
         "recommendations": phan_tich_khuyen_nghi(patient["features"]),
         "contributions": pred["contributions"], "threshold": pred["threshold"],
     }
+
+
+def _list_scored_patients(threshold=0.5):
+    scored = [_score_patient(p, threshold=threshold) for p in list_patients()]
+    scored.sort(key=lambda r: r["prob"], reverse=True)
+    return scored
 
 
 def _tom_tat_mo_hinh(threshold=0.5):
@@ -203,12 +238,11 @@ def _tinh_cost_curve(y_val, p_val, cost_fn, cost_fp):
 
 @app.route("/")
 def index():
-    scored = [_score_patient(p, threshold=0.5) for p in list_patients()]
-    scored.sort(key=lambda r: r["prob"], reverse=True)
+    scored = _list_scored_patients(threshold=0.5)
     return render_template(
         "index.html", patients=scored, summary=_tom_tat_mo_hinh(0.5),
         eda=EDA_DATA, kfold=KFOLD_DATA, statuses=VALID_STATUSES,
-        note_templates=NOTE_TEMPLATES, icd10_options=ICD10_OPTIONS, esc_levels=ESC_LEVELS,
+        note_templates=NOTE_TEMPLATES,
     )
 
 
@@ -231,21 +265,25 @@ def api_list_patients():
         threshold = _doc_so(request.args.get("threshold", 0.5), "threshold", 0.05, 0.95)
     except ValueError as exc:
         return jsonify({"ok": False, "error": str(exc)}), 400
-    scored = [_score_patient(p, threshold=threshold) for p in list_patients()]
-    scored.sort(key=lambda r: r["prob"], reverse=True)
-    return jsonify({"ok": True, "patients": scored})
+    return jsonify({"ok": True, "patients": _list_scored_patients(threshold=threshold)})
 
 
 @app.route("/api/patients", methods=["POST"])
 def api_save_patient():
     payload = request.get_json(silent=True)
     if not isinstance(payload, dict):
-        return jsonify({"ok": False, "error": "Payload JSON không hợp lệ."}), 400
+        return jsonify({"ok": False, "error": "Dữ liệu gửi lên không hợp lệ."}), 400
     try:
+        pid = str(payload.get("id", "")).strip()
+        pname = str(payload.get("name", "")).strip()
+        if not pid or not pname:
+            raise ValueError("Mã bệnh nhân và họ tên không được để trống.")
+        if payload.get("is_new") and get_patient(pid):
+            raise ValueError(f"Mã bệnh nhân '{pid}' đã tồn tại. Vui lòng nhập mã khác.")
         features = _kiem_tra_features(payload.get("features"))
         threshold = _doc_so(payload.get("threshold", 0.5), "threshold", 0.05, 0.95)
         saved = upsert_patient(
-            str(payload.get("id", "")).strip(), str(payload.get("name", "")).strip(),
+            pid, pname,
             features, status=payload.get("status"), action_plan=payload.get("action_plan"), note=payload.get("note"),
         )
     except ValueError as exc:
@@ -281,52 +319,7 @@ def api_update_clinical(patient_id):
 
 @app.route("/api/patients/<patient_id>/history", methods=["GET"])
 def api_patient_history(patient_id):
-    return jsonify({
-        "ok": True,
-        "history": get_patient_history(patient_id),
-        "vitals": get_vitals_history(patient_id),
-        "clinical_record": get_clinical_record(patient_id),
-    })
-
-
-@app.route("/api/patients/<patient_id>/vitals", methods=["POST"])
-def api_add_vitals(patient_id):
-    if not get_patient(patient_id):
-        return jsonify({"ok": False, "error": f"Không tìm thấy hồ sơ '{patient_id}'."}), 404
-    payload = request.get_json(silent=True)
-    if not isinstance(payload, dict):
-        return jsonify({"ok": False, "error": "Payload JSON không hợp lệ."}), 400
-    try:
-        ap_hi = _doc_so(payload.get("ap_hi"), "ap_hi", 70, 260)
-        ap_lo = _doc_so(payload.get("ap_lo"), "ap_lo", 40, 170)
-        if ap_hi <= ap_lo:
-            raise ValueError("Huyết áp tâm thu phải lớn hơn huyết áp tâm trương.")
-        weight = _doc_so(payload.get("weight"), "weight", 30, 200)
-        height = _doc_so(payload.get("height"), "height", 120, 220)
-        opt = lambda k, lo, hi: None if payload.get(k) in (None, "") else _doc_so(payload.get(k), k, lo, hi)
-        clean = {
-            "ap_hi": ap_hi, "ap_lo": ap_lo, "weight": weight, "height": height,
-            "heart_rate": opt("heart_rate", 30, 220),
-            "temp": opt("temp", 34.0, 42.5),
-            "spo2": opt("spo2", 50, 100),
-            "resp_rate": opt("resp_rate", 6, 60),
-            "waist": opt("waist", 40, 200),
-        }
-    except ValueError as exc:
-        return jsonify({"ok": False, "error": str(exc)}), 400
-    vitals = add_vitals_record(patient_id, clean)
-    return jsonify({"ok": True, "vitals": vitals})
-
-
-@app.route("/api/patients/<patient_id>/record", methods=["POST"])
-def api_save_clinical_record(patient_id):
-    if not get_patient(patient_id):
-        return jsonify({"ok": False, "error": f"Không tìm thấy hồ sơ '{patient_id}'."}), 404
-    payload = request.get_json(silent=True)
-    if not isinstance(payload, dict):
-        return jsonify({"ok": False, "error": "Payload JSON không hợp lệ."}), 400
-    rec = save_clinical_record(patient_id, payload)
-    return jsonify({"ok": True, "clinical_record": rec})
+    return jsonify({"ok": True, "history": get_patient_history(patient_id)})
 
 
 @app.route("/api/predict", methods=["POST"])

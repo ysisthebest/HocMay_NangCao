@@ -51,12 +51,26 @@ button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-
   display: flex;
   flex-direction: column;
 }
-.brand-logo {
-  width: 30px;
-  height: 30px;
-  object-fit: contain;
-  border-radius: 5px;
+.brand-mono {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 28px;
+  padding: 0 8px;
+  border-radius: 4px;
+  background: #38bdf8;
+  color: #0f172a;
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 0.06em;
   flex-shrink: 0;
+}
+.followup-mini {
+  display: block;
+  margin-top: 2px;
+  font-size: 11px;
+  color: #1f3a5f;
+  font-weight: 600;
 }
 .sidebar-brand {
   height: 58px;
